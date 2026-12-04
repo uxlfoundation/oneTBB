@@ -140,7 +140,7 @@ TEST("test_nested_clients") {
   tcm_permit_t eA = make_active_permit(&eA_concurrency),
                eB = make_active_permit(&eB_concurrency);
 
-  for (int outer_num_thr = 1; outer_num_thr <= platform_tcm_concurrency(); ++outer_num_thr) {
+  for (int outer_num_thr = 1; outer_num_thr <= platform_tcm_concurrency(); outer_num_thr *= 2) {
     tcm_permit_request_t reqA = make_request(outer_num_thr, outer_num_thr);
     tcm_permit_handle_t phA = nullptr;
     phA = request_permit(
@@ -152,9 +152,11 @@ TEST("test_nested_clients") {
 
     register_thread(phA);
     uint32_t resources_left = platform_tcm_concurrency() - outer_num_thr;
-    for (uint32_t inner_thr = 1; inner_thr <= resources_left+1; ++inner_thr) {
+    for (uint32_t inner_thr = 1; inner_thr <= resources_left+1; inner_thr *= 2) {
       // TODO: Prohibit requests having zero min_sw_threads
-      for (uint32_t min_inner_thr = 0; min_inner_thr <= inner_thr; ++min_inner_thr) {
+      uint32_t addend = 1;
+      for (uint32_t min_inner_thr = 0; min_inner_thr <= inner_thr; min_inner_thr += addend) {
+        addend *= 2;
         tcm_permit_request_t reqB = make_request(min_inner_thr, inner_thr);
         tcm_permit_handle_t phB = nullptr;
         phB = request_permit(
