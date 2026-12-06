@@ -485,6 +485,9 @@ if (TARGET TBB::tbb)
     if (NOT TBB_TCM_TESTING)
         tbb_add_test(SUBDIR tbb NAME test_arena_priorities DEPENDENCIES TBB::tbb)
     endif()
+    tbb_add_test(SUBDIR tbb NAME test_arena_slot_whitebox)
+    target_include_directories(test_arena_slot_whitebox PRIVATE
+        $<TARGET_PROPERTY:TBB::tbb,INTERFACE_INCLUDE_DIRECTORIES>)
 
     if (NOT EMSCRIPTEN)
         tbb_add_test(SUBDIR tbb NAME test_dynamic_link)

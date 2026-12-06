@@ -52,8 +52,9 @@ d1::task* arena_slot::get_task(execution_data_ext& ed, isolation_type isolation)
             return task_candidate;
         }
         task_proxy& tp = static_cast<task_proxy&>(*task_candidate);
+        d1::slot_id slot = tp.slot;
         if ( d1::task *t = tp.extract_task<task_proxy::pool_bit>() ) {
-            ed.affinity_slot = tp.slot;
+            ed.affinity_slot = slot;
             return t;
         }
         // Proxy was empty, so it's our responsibility to free it
