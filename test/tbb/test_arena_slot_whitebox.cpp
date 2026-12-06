@@ -15,7 +15,7 @@
 */
 
 // to disable TBB_USE_PROFILING_TOOLS, that requires itt functions to be available
-#undef TBB_USE_DEBUG
+#define TBB_USE_PROFILING_TOOLS 0
 
 #define __TBB_NO_IMPLICIT_LINKAGE 1
 
