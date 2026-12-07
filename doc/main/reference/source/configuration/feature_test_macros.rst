@@ -75,6 +75,14 @@ available as a :ref:`separate table<feature_test_macros_changelog>`.
           -    ``TBB_HAS_CUSTOM_ASSERTION_HANDLER``
           -    ``202608``
           -    ``<oneapi/tbb/global_control.h>``
+        * -    :ref:`task_group Class<task_group>`
+          -    ``TBB_HAS_TASK_GROUP``
+          -    ``202610``
+          -    ``<oneapi/tbb/task_group.h>``
+        * -    :ref:`Task Bypass support in task_group<task_group_task_body>`
+          -    ``TBB_HAS_TASK_GROUP_BYPASS``
+          -    ``202610``
+          -    ``<oneapi/tbb/task_group.h>``
 
 Example
 -------
