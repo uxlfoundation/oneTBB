@@ -36,7 +36,7 @@ The limiter favors requests from higher-priority consumers. Among requests with 
 it favors the one made earlier. This ordering helps avoid starving consumers that need several resources at once.
 A request retains its position in
 this order for as long as it is outstanding, including while it waits for the other resources it needs and if an
-attempted acquisition is denied, so a consumer waiting for several resources remains preferred over later
+after an attempted acquisition is denied, so a consumer waiting for several resources remains preferred over later
 requests with the same priority.
 
 This is a best-effort policy rather than a guarantee: requests are arbitrated as they are observed, so a grant
