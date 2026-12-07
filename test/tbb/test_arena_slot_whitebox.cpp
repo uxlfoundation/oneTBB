@@ -105,7 +105,7 @@ TEST_CASE("get_task does not read task_proxy after the mailbox side owns it") {
 
     execution_data_ext ed{};
     d1::task* t = slot.get_task(ed, no_isolation);
-    REQUIRE_MESSAGE(after_pool_claim_hook_invoked, "overloaded task_proxy::extract_task seems not invoked");
+    REQUIRE_MESSAGE(after_pool_claim_hook_invoked, "overloaded task_proxy::extract_task must be invoked");
 
     after_pool_claim_hook = nullptr;
     after_pool_claim_hook_invoked = false;
