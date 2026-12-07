@@ -72,7 +72,7 @@ Functions
 
 .. cpp:function:: size_t default_page_size()
 
-    Returns OS regular memory page size in bytes.
+    Returns memory page size in bytes as determined by the operating system.
 
 Preview Features
 ----------------
