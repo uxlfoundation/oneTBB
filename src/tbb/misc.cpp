@@ -39,6 +39,10 @@
 #include <windows.h>
 #endif
 
+#if !_WIN32
+#include <unistd.h> // sysconf(_SC_PAGESIZE)
+#endif
+
 namespace tbb {
 namespace detail {
 namespace r1 {
