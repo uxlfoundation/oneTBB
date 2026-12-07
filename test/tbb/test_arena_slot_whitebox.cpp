@@ -39,8 +39,7 @@ static void (*after_pool_claim_hook)(task_proxy&) = nullptr;
 static bool after_pool_claim_hook_invoked = false;
 
 // extract_task<pool_bit> instrumented with a hook invoked right after a successful claim, i.e. when
-// the mailbox side already owns the proxy. Problem in the real code manifested when the small-object
-// pool reused the memory, causing later reads of the proxy to observe garbage.
+// the mailbox side already owns the proxy.
 template<>
 inline d1::task* task_proxy::extract_task<task_proxy::pool_bit>() {
     intptr_t tat = task_and_tag.load(std::memory_order_acquire);
@@ -54,11 +53,11 @@ inline d1::task* task_proxy::extract_task<task_proxy::pool_bit>() {
     return nullptr;
 }
 
-void* __TBB_EXPORTED_FUNC cache_aligned_allocate(std::size_t size) {
+void* cache_aligned_allocate(std::size_t size) {
     return malloc(size);
 }
 
-void __TBB_EXPORTED_FUNC cache_aligned_deallocate(void* p) {
+void cache_aligned_deallocate(void* p) {
     free(p);
 }
 
