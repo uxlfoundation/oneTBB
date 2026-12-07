@@ -81,7 +81,7 @@ Member functions
     **Requires**: Method ``wait`` must be called before destroying a ``task_group``,
     otherwise, the destructor throws an exception.
 
-.. cpp:function:: template<typename F> task_handle  defer(F&& f)
+.. cpp:function:: template<typename Func> task_handle  defer(Func&& f)
 
     Creates a deferred task to compute ``f()`` and returns ``task_handle`` pointing to it.
    
@@ -89,14 +89,15 @@ Member functions
     However, the task is still added into the ``task_group``, thus the ``task_group::wait`` method waits until the ``task_handle`` 
     is either scheduled or destroyed.
     
-    The ``F`` type must meet the `Function Objects` requirements described in the [function.objects] section of the ISO C++ standard.
+    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../../named_requirements/task_scheduler/task_group_task_body.rst>`.
    
     **Returns:** ``task_handle`` object pointing to a task to compute ``f()``.
 
 .. cpp:function:: template<typename Func> void run(Func&& f)
 
     Adds a task to compute ``f()`` and returns immediately.
-    The ``Func`` type must meet the `Function Objects` requirements described in the [function.objects] section of the ISO C++ standard.
+    
+    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../../named_requirements/task_scheduler/task_group_task_body.rst>`.
     
 .. cpp:function:: void run(task_handle&& h)
    
@@ -110,7 +111,8 @@ Member functions
 .. cpp:function:: template<typename Func> task_group_status run_and_wait(const Func& f)
 
     Equivalent to ``{run(f); return wait();}``.
-    The ``Func`` type must meet the `Function Objects` requirements described in the [function.objects] section of the ISO C++ standard.
+    
+    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../../named_requirements/task_scheduler/task_group_task_body.rst>`.
 
     **Returns**: The status of ``task_group``. See :doc:`task_group_status <task_group_status_enum>`.
 
@@ -147,9 +149,17 @@ Preview Features
 
 The following :ref:`preview features<preview_features>` extend the ``task_group`` API:
 
-* :ref:`Task Bypass Support<task_bypass_support>` - allows returning a ``task_handle`` from a task body as
-  a hint on which task should be executed next.
 * :ref:`Dynamic Dependencies<dynamic_dependencies>` - allows setting execution dependencies between tasks in
   ``task_group``.
 * :ref:`Waiting for Individual Tasks<wait_single_task>` - allows waiting for an individual task to complete
   in ``task_group``.
+
+Example
+-------
+
+The example below demonstrates how to process a sequence in parallel using ``task_group`` and the divide-and-conquer pattern.
+
+.. literalinclude:: ./examples/task_group.cpp
+    :language: c++
+    :start-after: /*begin_task_group_example*/
+    :end-before: /*end_task_group_example*/

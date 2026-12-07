@@ -17,4 +17,5 @@ instead of spawning it. When, as described in :doc:`How Task Scheduler Works <Ho
 the returned task becomes the first candidate for the next task to be executed by the thread. Furthermore, this approach almost guarantees that 
 the task is executed by the current thread and not by any other thread.
 
-Please note that at the moment the only way to use this optimization is to use `preview feature of ``onepai::tbb::task_group`` 
+At the moment, the only way to use this optimization is by returning a ``task_handle`` from a task in ``task_group``.
+See :doc:`TaskGroupTaskBody requirements </main/reference/source/named_requirements/task_scheduler/task_group_task_body>` for more information.
