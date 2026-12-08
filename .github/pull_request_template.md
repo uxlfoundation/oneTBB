@@ -35,7 +35,7 @@ Fixes # <!-- issue number(s) if exists -->
 
 <!-- See https://github.com/uxlfoundation/oneTBB/blob/master/CONTRIBUTING.md#quality-guidelines -->
 
-- [ ] Yes - _briefly describe in how AI was used and what you validated yourself_
+- [ ] Yes - <!-- briefly describe how AI was used and what you validated yourself -->
 - [ ] No
 
 ### Notify the following users

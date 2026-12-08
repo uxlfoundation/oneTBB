@@ -34,14 +34,14 @@ To give each contribution proper attention and to keep oneTBB maintainable in th
 These expectations apply to pull requests, issues, discussions, and review communication:
 
 * Take full responsibility for every line you submit.
-* Be ready to explain design and implementation decisions of contributions.
+* Be ready to explain design and implementation decisions of your contributions.
 * Verify correctness yourself: build the code, run the tests, and check the behavior and edge cases.
-* Keep contributions focused, well-described, and maintainable. Small, self-contained changes are easier to review.
+* Keep your contributions focused, well-described, and maintainable. Small, self-contained changes are easier to review.
 * Report issues based on reproducible, first-hand observations. Do not submit fabricated or unverified bug reports, benchmarks, citations, or security claims.
-* Communicate with maintainers and reviewers directly.
-* Be transparent about significant AI assistance: disclose it in the pull request description, along with the validation you performed yourself.
+* Communicate with maintainers and reviewers directly, rather than through AI-generated responses.
+* Be transparent about AI assistance: disclose it in the pull request description, along with the validation you performed yourself.
 
-Large and low-quality submissions, as well as submissions that the author cannot explain, maintain, or discuss directly, may be closed without a detailed review.
+Large and low-quality submissions, as well as submissions that the author cannot explain, maintain, or discuss directly, may be closed without further review.
 
 ## Pull Requests 
 
