@@ -32,9 +32,30 @@ Summary Table
      - API Changes
      - ABI Changes
 
+   * - :ref:`2023.3.0 <version-2023.3.0>`
+     - 12.21 / 12210
+     - Jan 2027
+     - `Release Notes <https://github.com/uxlfoundation/oneTBB/blob/master/RELEASE_NOTES.md#onetbb-20233-release-notes>`_
+     - Yes
+     - No
+
+   * - :ref:`2023.2.0 <version-2023.2.0>`
+     - 12.20 / 12200
+     - Oct 2026
+     - `Release Notes <https://github.com/uxlfoundation/oneTBB/blob/master/RELEASE_NOTES.md#onetbb-20232-release-notes>`_
+     - Yes
+     - No
+
+   * - :ref:`2023.1.0 <version-2023.1.0>`
+     - 12.19 / 12190
+     - Jul 2026
+     - `Release Notes <https://github.com/uxlfoundation/oneTBB/blob/master/RELEASE_NOTES.md#onetbb-20231-release-notes>`_
+     - Yes
+     - New entry points
+
    * - :ref:`2023.0.0 <version-2023.0.0>`
      - 12.18 / 12180
-     - April 2026
+     - Apr 2026
      - `Release Notes <https://github.com/uxlfoundation/oneTBB/blob/master/RELEASE_NOTES.md#onetbb-20230-release-notes>`_
      - Yes
      - Layout changes
@@ -160,6 +181,53 @@ Summary Table
 
 Release Details
 ---------------
+
+.. _version-2023.3.0:
+
+2023.3.0
+~~~~~~~~
+
+**API Changes:**
+
+- `task bypass is fully supported for task_group <https://uxlfoundation.github.io/oneTBB/main/reference/source/task_scheduler/task_group/task_bypass.html>`_
+- `Preview Feature: node priorities supported for flow::resource_limited_node <https://uxlfoundation.github.io/oneTBB/main/reference/source/flow_graph/resource_limiting.html>`_
+
+**ABI Changes:**
+
+No ABI changes in this release.
+
+.. _version-2023.2.0:
+
+2023.2.0
+~~~~~~~~
+
+**API Changes:**
+
+- `parallel_phase is fully supported <https://uxlfoundation.github.io/oneTBB/main/reference/source/task_scheduler/task_arena/parallel_phase.html>`_
+- `task_arena::leave_policy is fully supported <https://uxlfoundation.github.io/oneTBB/main/reference/source/task_scheduler/task_arena/task_arena_cls.html>`_
+- `Preview Feature: added constructors to flow::resource_limiter <https://uxlfoundation.github.io/oneTBB/main/reference/source/flow_graph/resource_limiting.html>`_
+
+**ABI Changes:**
+
+No ABI changes in this release.
+
+.. _version-2023.1.0:
+
+2023.1.0
+~~~~~~~~
+
+**API Changes:**
+
+- `Preview Feature: Functions allocate_numa_interleaved and deallocate_numa_interleaved introduced to allocate and deallocateinterleaved memory <https://uxlfoundation.github.io/oneTBB/main/reference/source/memory_allocation/numa_interleaved_allocation.html>`_
+
+**ABI Changes:**
+
+- allocate_interleaved
+- deallocate_interleaved
+
+**Notes:**
+
+allocate_interleaved and deallocate_interleaved are used by the preview of NUMA interleaved allocation.
 
 .. _version-2023.0.0:
 
