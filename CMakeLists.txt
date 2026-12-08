@@ -133,10 +133,14 @@ endif()
 if(APPLE)
 option(TBB_BUILD_APPLE_FRAMEWORKS "Build as Apple Frameworks" OFF)
 endif()
-if (TCM_BUILD)
-  set(TCM_BUILD_OPTION_EXPLICITLY_SET TRUE)
+
+if (DEFINED TCM_BUILD)
+  if (TCM_BUILD)
+    set(TCM_BUILD_OPTION_EXPLICITLY_SET TRUE)
+  endif()
+else()
+  set(TCM_BUILD ON) # Enable Thread Composability Manager (TCM) build
 endif()
-option(TCM_BUILD "Enable Thread Composability Manager (TCM) build" ON)
 
 if (WIN32)
     if (TBB_VERIFY_DEPENDENCY_SIGNATURE)
@@ -146,11 +150,11 @@ if (WIN32)
             "Dependency signature verification during dynamic linking in run-time is disabled by "
             "default. This may lead to security vulnerabilities. See installation section in "
             "oneTBB documentation for more details.")
+        # Verify signature of a dependency during its dynamic linking at run-time on Windows*
+        set(TBB_VERIFY_DEPENDENCY_SIGNATURE OFF)
     else()
         message(STATUS "Dependency signature verification during dynamic linking in run-time is DISABLED")
     endif()
-    option(TBB_VERIFY_DEPENDENCY_SIGNATURE
-        "Verify signature of a dependency during its dynamic linking at run-time on Windows*" OFF)
 endif()
 
 if (NOT DEFINED BUILD_SHARED_LIBS)
@@ -350,6 +354,17 @@ else()
     endif()
 endif()
 
+if (TCM_BUILD)
+  set(TCM_SUBDIR_NAME thread_composability_manager)
+  if (IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${TCM_SUBDIR_NAME}")
+    add_subdirectory(${TCM_SUBDIR_NAME})
+  elseif (TCM_BUILD_OPTION_EXPLICITLY_SET)
+    message(FATAL_ERROR "Build of Thread Composability Manager (TCM) is disabled since "
+                        "${TCM_SUBDIR_NAME} subdirectory does not exist")
+  endif()
+  unset(TCM_SUBDIR_NAME)
+endif()
+
 if (TBB_TEST OR TCM_TEST)
     enable_testing()
 endif()
@@ -416,17 +431,6 @@ endif()
 
 if (TBB4PY_BUILD)
     add_subdirectory(python)
-endif()
-
-if (TCM_BUILD)
-  set(TCM_SUBDIR_NAME thread_composability_manager)
-  if (IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${TCM_SUBDIR_NAME}")
-    add_subdirectory(${TCM_SUBDIR_NAME})
-  elseif (TCM_BUILD_OPTION_EXPLICITLY_SET)
-    message(FATAL_ERROR "Build of Thread Composability Manager (TCM) is disabled since "
-                        "${TCM_SUBDIR_NAME} subdirectory does not exist")
-  endif()
-  unset(TCM_SUBDIR_NAME)
 endif()
 
 # Keep it the last instruction.
