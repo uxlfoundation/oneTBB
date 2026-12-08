@@ -186,13 +186,21 @@ private:
 //! fold the tree and deallocate the task
 template<typename Range, typename Body, typename Partitioner>
 void start_reduce<Range, Body, Partitioner>::finalize(const execution_data& ed) {
-    // Get the current parent and wait object before an object destruction
-    node* parent = my_parent;
+    if (my_parent->m_ref_count.load(std::memory_order_relaxed) == 0) {
+        // Having zero as the parent reference count means fold_tree from this task's finalized
+        // threw exception and the TBB scheduler re-executed cancel on this task
+        __TBB_ASSERT(ed.context->is_group_execution_cancelled(), nullptr);
+
+        node* next_parent = my_parent->my_parent;
+        
+        tree_node_type* failed_parent = static_cast<tree_node_type*>(my_parent);
+        failed_parent->m_allocator.delete_object(failed_parent, ed);
+        my_parent = next_parent;
+    }
+
+    fold_tree<tree_node_type>(my_parent, ed, [=] { this->~start_reduce(); });
+
     auto allocator = my_allocator;
-    // Task execution finished - destroy it
-    this->~start_reduce();
-    // Unwind the tree decrementing the parent`s reference count
-    fold_tree<tree_node_type>(parent, ed);
     allocator.deallocate(this, ed);
 }
 
@@ -328,14 +336,26 @@ private:
 //! Fold the tree and deallocate the task
 template<typename Range, typename Body, typename Partitioner>
 void start_deterministic_reduce<Range, Body, Partitioner>::finalize(const execution_data& ed) {
-    // Get the current parent and wait object before an object destruction
-    node* parent = my_parent;
+    if (my_parent->m_ref_count.load(std::memory_order_relaxed) == 0) {
+        // Having zero as the parent reference count means fold_tree from this task's finalized
+        // threw exception and the TBB scheduler re-executed cancel on this task
+        __TBB_ASSERT(ed.context->is_group_execution_cancelled(), nullptr);
+
+        node* next_parent = my_parent->my_parent;
+        
+        tree_node_type* failed_parent = static_cast<tree_node_type*>(my_parent);
+        failed_parent->m_allocator.delete_object(failed_parent, ed);
+        my_parent = next_parent;
+    }
+
+    // Unwind the tree decrementing the parent`s reference count
+    // fold_tree may throw exception from the user's join
+    fold_tree<tree_node_type>(my_parent, ed,
+        [=] {
+            this->~start_deterministic_reduce();
+        });
 
     auto allocator = my_allocator;
-    // Task execution finished - destroy it
-    this->~start_deterministic_reduce();
-    // Unwind the tree decrementing the parent`s reference count
-    fold_tree<tree_node_type>(parent, ed);
     allocator.deallocate(this, ed);
 }
 
