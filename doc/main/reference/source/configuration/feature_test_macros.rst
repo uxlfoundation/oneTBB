@@ -79,7 +79,7 @@ available as a :ref:`separate table<feature_test_macros_changelog>`.
           -    ``TBB_HAS_TASK_GROUP``
           -    ``202610``
           -    ``<oneapi/tbb/task_group.h>``
-        * -    :doc:`Task Bypass support in task_group <task_group_task_body>`
+        * -    :doc:`Task Bypass support in task_group <named_requirements/task_scheduler/task_group_task_body>`
           -    ``TBB_HAS_TASK_GROUP_BYPASS``
           -    ``202610``
           -    ``<oneapi/tbb/task_group.h>``
