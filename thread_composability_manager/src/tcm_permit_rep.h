@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <stack>
 
 #include "tcm/types.h"
@@ -20,7 +21,7 @@
 namespace tcm {
 namespace internal {
 
-constexpr uint8_t cache_line_size = 64;
+constexpr uint8_t cache_line_size = std::hardware_constructive_interference_size;
 
 typedef uint32_t permit_id_t;
 

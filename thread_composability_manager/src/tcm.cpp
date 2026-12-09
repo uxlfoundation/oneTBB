@@ -1590,6 +1590,13 @@ public:
     return TCM_RESULT_SUCCESS;
   }
 
+  bool has_seen_for_sure(permit_id_t permit_id, permit_id_t (&seen)[thread_data_t::seen_size]) {
+      bool found = false;
+      for (auto entry : seen)
+          found |= (entry == permit_id);
+      return found;
+  }
+
   tcm_result_t register_thread(tcm_permit_handle_t ph) {
       __TCM_ASSERT(ph, "Invalid permit handle");
       const std::shared_ptr<thread_data_t>& td_sp = thread_data_ptr(tls);
@@ -1599,9 +1606,7 @@ public:
           td_ptr->permits.push(ph->permit_id);  // Actual thread registration
       }
 
-      permit_id_t* seen_start = td_ptr->seen, *seen_end = seen_start + td_ptr->seen_size;
-      const bool is_first_registration = std::find(seen_start, seen_end, ph->permit_id) == seen_end;
-      if (is_first_registration) {
+      if (!has_seen_for_sure(ph->permit_id, td_ptr->seen)) {
           {
               // This thread registers with this permit presumably for the first time, let the
               // permit's data know about its thread local
@@ -1613,7 +1618,7 @@ public:
                                }) == pr.thread_data.cend())
                   pr.thread_data.emplace_back(std::weak_ptr<thread_data_t>(td_sp));
           }
-          *(seen_start + td_ptr->seen_position) = ph->permit_id;
+          td_ptr->seen[td_ptr->seen_position] = ph->permit_id;
           ++td_ptr->seen_position %= td_ptr->seen_size;
       }
 #if TCM_USE_ASSERT
