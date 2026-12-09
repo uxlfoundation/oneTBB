@@ -33,7 +33,7 @@ Fixes # <!-- issue number(s) if exists -->
 
 ### AI assistance used
 
-<!-- See https://github.com/uxlfoundation/oneTBB/blob/master/CONTRIBUTING.md#quality-guidelines -->
+<!-- See https://github.com/uxlfoundation/oneTBB/blob/master/CONTRIBUTING.md#contribution-quality-expectations -->
 
 - [ ] Yes - <!-- briefly describe how AI was used and what you validated yourself -->
 - [ ] No
