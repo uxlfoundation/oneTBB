@@ -89,7 +89,7 @@ Member functions
     However, the task is still added into the ``task_group``, thus the ``task_group::wait`` method waits until the ``task_handle`` 
     is either scheduled or destroyed.
     
-    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../named_requirements/task_scheduler/task_group_task_body.rst>`.
+    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../named_requirements/task_scheduler/task_group_task_body>`.
    
     **Returns:** ``task_handle`` object pointing to a task to compute ``f()``.
 
@@ -97,7 +97,7 @@ Member functions
 
     Adds a task to compute ``f()`` and returns immediately.
     
-    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../named_requirements/task_scheduler/task_group_task_body.rst>`.
+    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../named_requirements/task_scheduler/task_group_task_body>`.
     
 .. cpp:function:: void run(task_handle&& h)
    
@@ -112,7 +112,7 @@ Member functions
 
     Equivalent to ``{run(f); return wait();}``.
     
-    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../named_requirements/task_scheduler/task_group_task_body.rst>`.
+    The ``Func`` type must meet the :doc:`TaskGroupTaskBody requirements <../../named_requirements/task_scheduler/task_group_task_body>`.
 
     **Returns**: The status of ``task_group``. See :doc:`task_group_status <task_group_status_enum>`.
 
