@@ -36,4 +36,4 @@ Alternative 2:
 See also:
 
 * :doc:`task_group Class <../../task_scheduler/task_group/task_group_cls.rst>`
-* :doc:`Task Scheduler Bypass </main/tbb_userguide/Task_Scheduler_Bypass>`
+* :doc:`Task Scheduler Bypass </tbb_userguide/Task_Scheduler_Bypass>`
