@@ -18,4 +18,4 @@ the returned task becomes the first candidate for the next task to be executed b
 the task is executed by the current thread and not by any other thread.
 
 At the moment, the only way to use this optimization is by returning a ``task_handle`` from a task in ``task_group``.
-See :doc:`TaskGroupTaskBody requirements </reference/source/named_requirements/task_scheduler/task_group_task_body>` for more information.
+See :doc:`TaskGroupTaskBody requirements </reference/named_requirements/task_scheduler/task_group_task_body>` for more information.
