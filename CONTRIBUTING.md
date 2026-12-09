@@ -27,21 +27,21 @@ Some imported or reused components within oneTBB use other licenses, as describe
 
 As a contributor, you'll want to be familiar with the oneTBB project and the repository layout. You should also know how to use it as explained in the [oneTBB documentation](https://uxlfoundation.github.io/oneTBB/) and how to set up your build development environment to configure, build, and test oneTBB as explained in the [oneTBB Build System Description](cmake/README.md). 
 
-## Quality Guidelines
+## Contribution Quality Expectations
 
-To give each contribution proper attention and to keep oneTBB maintainable in the long run, we ask contributors to follow a few quality guidelines. You are free to use whatever tools help you, including AI assistants, as long as the result meets these guidelines.
+To give each contribution proper attention and to keep oneTBB maintainable in the long term, we ask contributors to follow these guidelines. You are free to use any tools that help you, including AI assistants, provided that the resulting contribution meets the standards below.
 
 These expectations apply to pull requests, issues, discussions, and review communication:
 
-* Take full responsibility for every line you submit.
+* Take full responsibility for all content you submit.
 * Be ready to explain design and implementation decisions of your contributions.
 * Verify correctness yourself: build the code, run the tests, and check the behavior and edge cases.
 * Keep your contributions focused, well-described, and maintainable. Small, self-contained changes are easier to review.
 * Report issues based on reproducible, first-hand observations. Do not submit fabricated or unverified bug reports, benchmarks, citations, or security claims.
 * Communicate with maintainers and reviewers directly, rather than through AI-generated responses.
-* Be transparent about AI assistance: disclose it in the pull request description, along with the validation you performed yourself.
+* If AI tools were used to assist with a contribution, disclose their use in the pull request description and describe the validation and testing you performed yourself.
 
-Large and low-quality submissions, as well as submissions that the author cannot explain, maintain, or discuss directly, may be closed without further review.
+Contributions that are excessively large, low quality, insufficiently validated, or that the author cannot adequately explain, maintain, or discuss may be closed without further review.
 
 ## Pull Requests 
 
