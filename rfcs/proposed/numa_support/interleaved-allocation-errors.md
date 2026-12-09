@@ -9,11 +9,21 @@ For the allocation function, there is a reasonable fallback path: a `malloc()` c
 reasonable causes of run-time failure, for example hitting a quota on the maximum number of
 mappings. Therefore, returning an error is a valid error-handling policy.
 
-For deallocation, there is no reasonable fallback, and at least passing an invalid address to
-`munmap()` is serious enough to justify terminating the application. This termination behavior
-matches `free()`. Instead of just using limited capabilities of `std::terminate_handler`,
-termination must be processed in a way customizable via a custom assertion handler. Customization
-allows the possibility to report the parameters of the failed function.
+For deallocation, there is no reasonable fallback, and passing an invalid address or size to
+`munmap()` is serious enough to justify terminating the application. This behavior is consistent
+with `free()`. Another reason to terminate is that deallocation commonly occurs in a destructor
+call path, and C++ destructors are not well suited to handling errors other than by terminating the application.
+
+Rather than relying on the limited capabilities of `std::terminate_handler`, termination should be
+handled in a way that allows customization through a custom assertion handler.
+
+## Classification of errors
+
+Let’s call an error "state-dependent" if it can be recovered from by taking corrective action. For
+example, `ENOSPC` returned by `write()` may be recoverable if the underlying condition is
+addressed. By contrast, a "logic" error cannot be recovered from by changing the environment. For
+example, passing a negative value to a function that requires a nonnegative argument is a logic
+error.
 
 ## Error returning policy should match existing practices
 
@@ -25,11 +35,12 @@ description when explicitly requested.
 
 ## Which exception?
 
-`std::bad_alloc` is a natural choice for an allocation function, but it can’t provide information
-about the exact reason for failure, which is useful for analysis. `std::invalid_argument` matches
-cases where invalid arguments are passed to allocation functions. `std::system_error` matches cases
-where an OS call returns an error. Both can carry a message that describes the failure, and the
-latter also has room for error-code information such as `errno`.
+`std::bad_alloc` is a natural choice for an allocation function, but it does not provide the exact
+reason for the failure, which may affect how the error should be handled. `std::invalid_argument`
+is appropriate when an allocation function receives invalid arguments; these are logic errors.
+`std::system_error` is appropriate when an system call fails; these are state-dependent errors.
+Both exception types can carry a descriptive message, and `std::system_error` has room for
+error-code information such as `errno`.code.
 
 It is unclear how error codes would be used beyond writing logs, so enum values have no clear
 advantage over strings for indicating what went wrong.
@@ -92,21 +103,40 @@ The examples below show all 8 argument combinations.
 For each `tbb::allocate_numa_interleaved` overload, provide a corresponding
 `tbb::allocate_numa_interleaved_nothrow` overload that returns `nullptr` if and only if the
 allocation fails. The error description can be retrieved by calling
-`const char* tbb::allocate_numa_interleaved_get_last_error() noexcept`.
+`numa_interleaved_error tbb::allocate_numa_interleaved_get_last_error() noexcept`, where
+```c++
+enum class error_source : int {
+    no_error,
+    invalid_argument,
+    mmap_failed,
+    madvise_failed,
+    ...
+};
 
-The error description is stored per thread. Neither successful allocation calls nor calls to the
-getter modify the stored description. The returned pointer remains valid, and the string contents
-remain unchanged, until the next failed `allocate_numa_interleaved_nothrow` call in the same thread
-or until that thread terminates. The user must not modify or free the returned string. Before the
-first failed `allocate_numa_interleaved_nothrow` call in the current thread, the getter returns a
-pointer to an empty string.
+struct numa_interleaved_error {
+    error_source source;
+    int64_t      error_code_value;
+    const char  *what;
+};
+```
+
+`source` indicates where the error occurred. `error_code_value` contains either errno or the value
+returned by `GetLastError()` for a failed system call. `what` contains a human-readable description
+of the error.
+
+The error description is stored per thread. Successful allocation calls and calls to the getter do
+not modify it. The values remain valid and unchanged until the next failed call to
+`allocate_numa_interleaved_nothrow` in the same thread, or until that thread terminates. The user
+must not modify or free the returned string. Before the first failed call to
+`allocate_numa_interleaved_nothrow` in a thread, `source` is `no_error`.
 
 The semantics of `tbb::allocate_numa_interleaved_get_last_error()` are similar to those of Windows'
 `GetLastError()`, so they should be familiar to users.
 
-`const char*` was chosen as the return type because in some cases it is enough to return a pointer
-to static memory without dynamic allocation. Furthermore, `const char*` matches the expected
-common use case, i.e., writing an error to error logs.
+We return both the error source and the system error code because handling state-dependent errors
+may require knowing exactly what went wrong. In common cases, such as logging an error before
+terminating or falling back to another allocation method, `what` provides a convenient description
+for logging.
 
 ## Implementation notes
 
