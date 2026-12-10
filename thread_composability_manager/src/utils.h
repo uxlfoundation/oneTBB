@@ -33,7 +33,7 @@ struct ring_buffer {
 
     bool contains(T const& item) const {
         bool found = false;
-        for (auto entry : buffer)
+        for (auto&& entry : buffer)
             found |= (entry == item);
         return found;
     }
