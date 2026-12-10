@@ -45,7 +45,7 @@ reason for the failure, which may affect how the error should be handled. `std::
 is appropriate when an allocation function receives invalid arguments; these are logic errors.
 `std::system_error` is appropriate when an system call fails; these are state-dependent errors.
 Both exception types can carry a descriptive message, and `std::system_error` has room for
-error-code information such as `errno`.code.
+error-code information such as `errno` code.
 
 It is unclear how error codes would be used beyond writing logs, so enum values have no clear
 advantage over strings for indicating what went wrong.
