@@ -65,9 +65,6 @@ Task Scheduler
    * - Feature
      - Description
      - Enabling macro
-   * - :doc:`task_scheduler/task_group/task_bypass`
-     - Allows a ``task_group`` task body to return a ``task_handle`` to run next (scheduler bypass).
-     - ``TBB_PREVIEW_TASK_GROUP_EXTENSIONS``
    * - :doc:`task_scheduler/task_group/task_completion_handle`
      - Adds ``task_completion_handle`` to track completion of a submitted ``task_group`` task.
      - ``TBB_PREVIEW_TASK_GROUP_EXTENSIONS``

@@ -133,6 +133,7 @@ Task scheduler
    :titlesonly:
 
    named_requirements/task_scheduler/suspend_func.rst
+   named_requirements/task_scheduler/task_group_task_body.rst
 
 
 Flow Graph
