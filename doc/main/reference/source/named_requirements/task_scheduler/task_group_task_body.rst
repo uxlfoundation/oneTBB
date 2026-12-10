@@ -9,9 +9,7 @@ alternative requirements for ``operator()``:
 
 **TaskGroupTaskBody Requirements: Pseudo-Signature, Semantics**
 
-.. cpp:function:: Body::Body(const Body&)
-
-    Copy constructor.
+Alternative 1:
 
 .. cpp:function:: void operator()() const
 
@@ -35,5 +33,5 @@ Alternative 2:
 
 See also:
 
-* :doc:`task_group Class <../../task_scheduler/task_group/task_group_cls.rst>`
-* :doc:`Task Scheduler Bypass </main/tbb_userguide/Task_Scheduler_Bypass>`
+* :ref:`task_group Class <task_group_cls>`
+* :ref:`Task Scheduler Bypass <Task_Scheduler_Bypass>`
