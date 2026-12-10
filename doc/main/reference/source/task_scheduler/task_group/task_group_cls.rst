@@ -81,7 +81,7 @@ Member functions
     **Requires**: Method ``wait`` must be called before destroying a ``task_group``,
     otherwise, the destructor throws an exception.
 
-.. cpp:function:: template<typename Func> task_handle  defer(Func&& f)
+.. cpp:function:: template<typename Func> task_handle defer(Func&& f)
 
     Creates a deferred task to compute ``f()`` and returns ``task_handle`` pointing to it.
    

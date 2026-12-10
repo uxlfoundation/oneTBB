@@ -33,5 +33,5 @@ Alternative 2:
 
 See also:
 
-* :ref:`task_group Class <task_group_cls>`
-* :ref:`Task Scheduler Bypass <Task_Scheduler_Bypass>`
+* :doc:`task_group Class <../../task_scheduler/task_group/task_group_cls>`
+* :doc:`Task Scheduler Bypass </tbb_userguide/Task_Scheduler_Bypass>`
