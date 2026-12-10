@@ -63,6 +63,12 @@ config_setting(
     ],
 )
 
+config_setting(
+    name = "x86_64_msvc",
+    constraint_values = ["@platforms//cpu:x86_64"],
+    flag_values = {"@rules_cc//cc/compiler:compiler": "msvc-cl"},
+)
+
 cc_library(
     name = "tbb",
     srcs = [
@@ -99,14 +105,19 @@ cc_library(
         "src/tbb/thread_request_serializer.cpp",
         "src/tbb/threading_control.cpp",
         "src/tbb/version.cpp",
-    ] + glob(["src/tbb/*.h"]),
+    ] + glob(["src/tbb/*.h"]) + select({
+        "@platforms//cpu:x86_64": glob(["src/tbb/tools_api/**/*.h"]),
+        "//conditions:default": [],
+    }),
     hdrs = glob([
         "include/tbb/*.h",
         "include/oneapi/*.h",
         "include/oneapi/tbb/*.h",
         "include/oneapi/tbb/detail/*.h",
     ]),
+    # MSVC has no -mwaitpkg. :x86_64_msvc is more specific than cpu:x86_64, which keeps the select unambiguous.
     copts = select({
+        ":x86_64_msvc": [],
         "@platforms//cpu:x86_64": ["-mwaitpkg"],
         "//conditions:default": [],
     }),
@@ -122,6 +133,23 @@ cc_library(
     includes = [
         "include",
     ],
+    # glibc before 2.34 keeps the pthread and dl symbols in separate libraries.
+    linkopts = select({
+        "@platforms//os:windows": [],
+        "@platforms//os:linux": [
+            "-ldl",
+            "-pthread",
+        ],
+        "//conditions:default": ["-pthread"],
+    }),
+    local_defines = select({
+        "@platforms//cpu:x86_64": ["__TBB_USE_ITT_NOTIFY"],
+        "//conditions:default": [],
+    }),
+    textual_hdrs = select({
+        "@platforms//cpu:x86_64": ["src/tbb/tools_api/ittnotify_static.c"],
+        "//conditions:default": [],
+    }),
     visibility = ["//visibility:public"],
 )
 
