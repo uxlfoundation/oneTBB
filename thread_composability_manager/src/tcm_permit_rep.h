@@ -17,21 +17,18 @@
 #include <stack>
 
 #include "tcm/types.h"
+#include "utils.h"
 
 namespace tcm {
 namespace internal {
 
-constexpr uint8_t cache_line_size = std::hardware_constructive_interference_size;
-
 typedef uint32_t permit_id_t;
 
 struct thread_data_t {
-  // Ring buffer of permits this thread has been once registered with. Used only by the owning
-  // thread.
-  static constexpr uint8_t seen_size = cache_line_size / sizeof(permit_id_t);
-  alignas(cache_line_size) permit_id_t seen[seen_size] = {0}; // Occupy not more than a cache line
-  uint8_t seen_position{0};
-
+  using thread_registration_cache_t =
+      ring_buffer<permit_id_t, /*size*/cache_line_size / sizeof(permit_id_t)>;
+  thread_registration_cache_t permit_cache; // Permits this thread has been once registered with.
+                                            // Used only by the owning thread.
   std::mutex mutex;
   std::stack<permit_id_t> permits; // Permits with which a thread is registered.
 };
