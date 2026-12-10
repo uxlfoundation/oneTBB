@@ -218,7 +218,7 @@ No ABI changes in this release.
 
 **API Changes:**
 
-- `Preview Feature: Functions allocate_numa_interleaved and deallocate_numa_interleaved introduced to allocate and deallocateinterleaved memory <https://uxlfoundation.github.io/oneTBB/main/reference/source/memory_allocation/numa_interleaved_allocation.html>`_
+- `Preview Feature: Functions allocate_numa_interleaved and deallocate_numa_interleaved introduced to allocate and deallocate interleaved memory <https://uxlfoundation.github.io/oneTBB/main/reference/source/memory_allocation/numa_interleaved_allocation.html>`_
 
 **ABI Changes:**
 
