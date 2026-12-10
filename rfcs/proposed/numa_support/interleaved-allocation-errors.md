@@ -11,8 +11,13 @@ mappings. Therefore, returning an error is a valid error-handling policy.
 
 For deallocation, there is no reasonable fallback, and passing an invalid address or size to
 `munmap()` is serious enough to justify terminating the application. This behavior is consistent
-with `free()`. Another reason to terminate is that deallocation commonly occurs in a destructor
-call path, and C++ destructors are not well suited to handling errors other than by terminating the application.
+with `free()` and `delete`. Another reason to terminate is that deallocation commonly occurs in a
+destructor call path, and C++ destructors are not well suited to handling errors other than by
+terminating the application.
+
+CUDA demonstates interesing approach to this problem. `cudaFree` returns an error, but their
+`deallocate_sync` silently [ignores
+it](https://nvidia.github.io/cccl/unstable/cub/environment.html#devices-without-cudamallocasync-support).
 
 Rather than relying on the limited capabilities of `std::terminate_handler`, termination should be
 handled in a way that allows customization through a custom assertion handler.
@@ -103,9 +108,9 @@ The examples below show all 8 argument combinations.
 For each `tbb::allocate_numa_interleaved` overload, provide a corresponding
 `tbb::allocate_numa_interleaved_nothrow` overload that returns `nullptr` if and only if the
 allocation fails. The error description can be retrieved by calling
-`numa_interleaved_error tbb::allocate_numa_interleaved_get_last_error() noexcept`, where
+`numa_interleaved_error tbb::allocate_numa_interleaved_get_last_error() noexcept` function, where
 ```c++
-enum class error_source : int {
+enum class error_reason : int {
     no_error,
     invalid_argument,
     mmap_failed,
@@ -114,13 +119,13 @@ enum class error_source : int {
 };
 
 struct numa_interleaved_error {
-    error_source source;
+    error_reason reason;
     int64_t      error_code_value;
     const char  *what;
 };
 ```
 
-`source` indicates where the error occurred. `error_code_value` contains either errno or the value
+`reason` indicates where the error occurred. `error_code_value` contains either errno or the value
 returned by `GetLastError()` for a failed system call. `what` contains a human-readable description
 of the error.
 
@@ -133,10 +138,12 @@ must not modify or free the returned string. Before the first failed call to
 The semantics of `tbb::allocate_numa_interleaved_get_last_error()` are similar to those of Windows'
 `GetLastError()`, so they should be familiar to users.
 
-We return both the error source and the system error code because handling state-dependent errors
+We return both the error reason and the system error code because handling state-dependent errors
 may require knowing exactly what went wrong. In common cases, such as logging an error before
 terminating or falling back to another allocation method, `what` provides a convenient description
-for logging.
+for logging. Unlike `GetLastError`/`FormatMessage` pair, the human-readable description is returned
+immediately. This makes it possible to provide a single description that reflects both the error
+reason and the system error code.
 
 ## Implementation notes
 
