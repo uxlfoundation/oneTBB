@@ -32,7 +32,7 @@ constructed in place with the ``std::piecewise_construct_t`` constructor.
 All the resource handles managed by the ``resource_limiter`` are considered equivalent, so which particular handle a
 consumer receives is unspecified.
 
-The limiter favors requests from higher-priority consumers. Among requests with equal priorities,
+The limiter favors requests from consumers with higher node priority. Among requests with equal priorities,
 it favors the one made earlier. This ordering helps avoid starving consumers that need several resources at once.
 A request retains its position in
 this order for as long as it is outstanding, including while it waits for the other resources it needs and if an
