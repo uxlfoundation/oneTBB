@@ -25,7 +25,7 @@ nodes, guiding threads that execute the graph to prefer nodes with higher priori
     } // namespace oneapi
 
 ``function_node``, ``multifunction_node``, ``async_node``, ``continue_node``, and ``resource_limited_node`` (preview)
-have a constructor with parameter of ``node_priority_t`` type, which sets the node priority in the graph: the larger
+have a constructor with a parameter of type ``node_priority_t``, which sets the node priority in the graph: the larger
 the specified value for the parameter, the higher the priority. The special constant value
 ``no_priority``, which is also the default value of the parameter, switches priority off for a particular node.
 
