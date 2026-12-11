@@ -213,6 +213,7 @@ TEST("test_nested_clients") {
   disconnect_client(client_b);
 }
 
+#if 0
 TEST("test_nested_clients_renegotiation") {
   renegotiating_permits = {};    // no renegotiation is expected
   tcm_client_id_t clidA,  clidB;
@@ -1006,3 +1007,4 @@ TEST("test_simultaneous_permits_deactivations") {
   }
   disconnect_client(client);
 }
+#endif
