@@ -163,12 +163,8 @@ TEST("test_nested_clients") {
           /*error_message*/"", /*log_message*/"[client B] requesting nested permit ["
                            + std::to_string(min_inner_thr) + ", " + std::to_string(inner_thr) + "]");
         eB_concurrency = inner_thr;
-        if (!(check_permit(eB, phB) && check_permit(eA, phA))) {
-          auto outer_permit = get_permit_data(phA);
-          auto inner_permit = get_permit_data(phB);
-          check(false, "Outer permit concurrency: " + std::to_string(outer_permit.concurrency()) +
-                       ", Inner permit concurrency: " + std::to_string(inner_permit.concurrency()));
-        }
+        check_permit(eB, phB);
+        check_permit(eA, phA);
 
         register_thread(phB);
         renegotiating_permits = {};
@@ -198,9 +194,9 @@ TEST("test_nested_clients") {
                   /*log_message*/"[client A] requesting nested permit [" +
                                  std::to_string(eC_concurrency) + ", " +
                                  std::to_string(platform_tcm_concurrency()) + "]");
-            if (!(check_permit(eC, phC) && check_permit(eB, phB) && check_permit(eA, phA))) {
-                throw tcm_exception{"Found unallocated resources"};
-            }
+            check_permit(eC, phC);
+            check_permit(eB, phB);
+            check_permit(eA, phA);
         }
         unregister_thread();  // Unregister phB
         if (expect_negotiation_in_release)
