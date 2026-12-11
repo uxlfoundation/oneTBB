@@ -121,12 +121,12 @@ enum class error_reason : int {
 
 struct numa_interleaved_error {
     error_reason reason;
-    int64_t      error_code_value;
+    int64_t      system_error_code;
     const char  *what;
 };
 ```
 
-`reason` indicates where the error occurred. `error_code_value` contains either errno or the value
+`reason` indicates where the error occurred. `system_error_code` contains either errno or the value
 returned by `GetLastError()` for a failed system call. `what` contains a human-readable description
 of the error.
 
