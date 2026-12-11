@@ -16,7 +16,7 @@ with `free()` and `delete`. Another reason to terminate is that deallocation com
 destructor call path, and C++ destructors are not well suited to handling errors other than by
 terminating the application.
 
-CUDA demonstates interesing approach to this problem. `cudaFree` returns an error, but their
+CUDA demonstates interesting approach to this problem. `cudaFree` returns an error, but their
 `deallocate_sync` silently [ignores
 it](https://nvidia.github.io/cccl/unstable/cub/environment.html#devices-without-cudamallocasync-support).
 
