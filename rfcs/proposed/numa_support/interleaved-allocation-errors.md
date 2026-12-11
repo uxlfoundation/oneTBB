@@ -1,7 +1,8 @@
 # Allocate memory interleaved between NUMA nodes: error handling
  
 *Note:* This document is a sub-RFC of the [umbrella RFC about improving NUMA
-support](README.md). 
+support](README.md) to address the question of error handling
+in [interleaved allocation functions](interleaved-allocation.md).
 
 ## Returning vs termination
 
