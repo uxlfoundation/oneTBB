@@ -17,6 +17,7 @@
 # use Bazel internally. The Bazel build can have security risks or
 # optimization gaps.
 
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
@@ -67,6 +68,18 @@ config_setting(
     name = "x86_64_msvc",
     constraint_values = ["@platforms//cpu:x86_64"],
     flag_values = {"@rules_cc//cc/compiler:compiler": "msvc-cl"},
+)
+
+# Controls whether oneTBB may load tbbmalloc, tbbbind, and tcm at run time.
+bool_flag(
+    name = "TBB_DYNAMIC_LOAD_ENABLED",
+    build_setting_default = True,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "tbb_dynamic_load_enabled",
+    flag_values = {":TBB_DYNAMIC_LOAD_ENABLED": "True"},
 )
 
 cc_library(
@@ -122,11 +135,13 @@ cc_library(
         "//conditions:default": [],
     }),
     defines = [
-        "__TBB_DYNAMIC_LOAD_ENABLED=0",
         "__TBB_SOURCE_DIRECTLY_INCLUDED=1",
         "__TBB_SKIP_DEPENDENCY_SIGNATURE_VERIFICATION=1",
         "__TBB_BUILD",
     ] + select({
+        ":tbb_dynamic_load_enabled": ["__TBB_DYNAMIC_LOAD_ENABLED=1"],
+        "//conditions:default": ["__TBB_DYNAMIC_LOAD_ENABLED=0"],
+    }) + select({
         "@platforms//os:osx": ["_XOPEN_SOURCE"],
         "//conditions:default": [],
     }),
