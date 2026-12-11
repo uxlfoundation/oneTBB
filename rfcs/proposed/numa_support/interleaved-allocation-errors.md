@@ -126,7 +126,7 @@ struct numa_interleaved_error {
 };
 ```
 
-`reason` indicates where the error occurred. `system_error_code` contains either errno or the value
+`reason` indicates the source of the error. `system_error_code` contains either errno or the value
 returned by `GetLastError()` for a failed system call. `what` contains a human-readable description
 of the error.
 
