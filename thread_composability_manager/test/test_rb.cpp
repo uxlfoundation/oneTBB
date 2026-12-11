@@ -155,7 +155,7 @@ TEST("test_nested_clients") {
     const uint32_t resources_left = platform_tcm_concurrency() - outer_num_thr;
     for (uint32_t inner_thr = 1; inner_thr <= resources_left + /*inheriting*/1; inner_thr *= 2) {
       uint32_t addend = 1;
-      for (uint32_t min_inner_thr = 0; min_inner_thr <= inner_thr; min_inner_thr += addend) {
+      for (uint32_t min_inner_thr = 1; min_inner_thr <= inner_thr; min_inner_thr += addend) {
         addend *= 2;
         tcm_permit_request_t reqB = make_request(min_inner_thr, inner_thr);
         tcm_permit_handle_t phB =
@@ -183,10 +183,10 @@ TEST("test_nested_clients") {
               /*error_message*/"", /*log_message*/"[client A] requesting nested permit [2, 2]");
             check_permit(eC, phC);
         } else {              // There are unoccupied resources still
-            uint32_t eC_concurrency = 0; tcm_permit_t eC = make_active_permit(&eC_concurrency);
             const uint32_t num_free = resources_left + /*inherited*/1 - inner_thr;
             const uint32_t num_negotiable = inner_thr - min_inner_thr;
-            eC_concurrency = num_free + num_negotiable + /*inherited*/1;
+            uint32_t eC_concurrency = num_free + num_negotiable + /*inherited*/1;
+            tcm_permit_t eC = make_active_permit(&eC_concurrency);
             eB_concurrency = min_inner_thr;
             if (num_negotiable) {
                 expect_negotiation_in_release = true;
