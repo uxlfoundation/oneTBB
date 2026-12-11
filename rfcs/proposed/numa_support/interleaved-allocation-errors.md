@@ -134,7 +134,7 @@ The error description is stored per thread. Successful allocation calls and call
 not modify it. The values remain valid and unchanged until the next failed call to
 `allocate_numa_interleaved_nothrow` in the same thread, or until that thread terminates. The user
 must not modify or free the returned string. Before the first failed call to
-`allocate_numa_interleaved_nothrow` in a thread, `source` is `no_error`.
+`allocate_numa_interleaved_nothrow` in a thread, `reason` is `no_error`.
 
 The semantics of `tbb::allocate_numa_interleaved_get_last_error()` are similar to those of Windows'
 `GetLastError()`, so they should be familiar to users.
