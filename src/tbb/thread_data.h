@@ -120,6 +120,11 @@ public:
     }
 
     ~thread_data() {
+#if __TBB_USE_WINAPI
+        if (my_retention_timer && my_retention_timer != INVALID_HANDLE_VALUE) {
+            CloseHandle(my_retention_timer);
+        }
+#endif
         my_context_list->orphan();
         my_small_object_pool->destroy();
         poison_pointer(my_task_dispatcher);
@@ -174,6 +179,9 @@ public:
     small_object_pool_impl* my_small_object_pool;
 
     context_list* my_context_list;
+#if __TBB_USE_WINAPI
+    HANDLE my_retention_timer{};
+#endif
 #if __TBB_RESUMABLE_TASKS
     //! Suspends the current coroutine (task_dispatcher).
     void suspend(void* suspend_callback, void* user_callback);

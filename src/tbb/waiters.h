@@ -21,7 +21,12 @@
 #include "oneapi/tbb/detail/_task.h"
 #include "scheduler_common.h"
 #include "arena.h"
+#include "thread_data.h"
 #include "threading_control.h"
+
+#include <algorithm>
+#include <chrono>
+#include <thread>
 
 namespace tbb {
 namespace detail {
@@ -63,29 +68,7 @@ public:
         __TBB_ASSERT(t == nullptr, nullptr);
 
         if (is_worker_should_leave(slot)) {
-            if (is_delayed_leave_enabled()) {
-                static constexpr std::chrono::microseconds worker_wait_leave_duration(1000);
-                static_assert(worker_wait_leave_duration > std::chrono::steady_clock::duration(1),
-                              "Clock resolution is not enough for measured interval.");
-
-                for (auto t1 = std::chrono::steady_clock::now(), t2 = t1;
-                    std::chrono::duration_cast<std::chrono::microseconds>(t2 - t1) < worker_wait_leave_duration;
-                    t2 = std::chrono::steady_clock::now())
-                {
-                    if (!my_arena.is_empty() && !my_arena.is_recall_requested()) {
-                        return true;
-                    }
-
-                    if (!my_arena.my_thread_leave.is_retention_allowed() ||
-                        my_arena.my_threading_control->is_any_other_client_active())
-                    {
-                        break;
-                    }
-                    d0::yield();
-                }
-            }
-            // Leave dispatch loop
-            return false;
+            return my_arena.my_thread_leave.is_retention_allowed() && wait_for_work();
         }
 
         t = get_self_recall_task(slot);
@@ -106,10 +89,73 @@ public:
     }
 
 private:
-    using base_type = waiter_base;
+    static bool sleep_retained_worker_until(std::chrono::steady_clock::time_point wake_time) {
+#if __TBB_USE_WINAPI
+        // MSVC sleep_until rounds up to milliseconds, potentially outlasting the entire retention window.
+        HANDLE& timer = governor::get_thread_data()->my_retention_timer;
+        if (!timer) {
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+            constexpr DWORD CREATE_WAITABLE_TIMER_HIGH_RESOLUTION = 0x00000002; // Older Windows SDKs
+#endif
+            timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                           TIMER_MODIFY_STATE | SYNCHRONIZE);
+            if (!timer) {
+                DWORD error = GetLastError();
+                if (error != ERROR_INVALID_PARAMETER) {
+                    runtime_warning("Could not create worker retention timer (error %lu)", error);
+                }
+                // Windows versions before 10 1803 do not support high-resolution timers. Leave instead.
+                timer = INVALID_HANDLE_VALUE;
+            }
+        }
+        if (timer == INVALID_HANDLE_VALUE) {
+            return false;
+        }
 
-    bool is_delayed_leave_enabled() {
-       return my_arena.my_thread_leave.is_retention_allowed();
+        using timer_ticks = std::chrono::duration<LONGLONG, std::ratio<1, 10000000>>;
+        LARGE_INTEGER due;
+        due.QuadPart = -std::chrono::duration_cast<timer_ticks>(wake_time - std::chrono::steady_clock::now()).count();
+        if (due.QuadPart < 0 &&
+            (!SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE) ||
+             WaitForSingleObjectEx(timer, INFINITE, FALSE) != WAIT_OBJECT_0)) {
+            runtime_warning("Could not wait on worker retention timer (error %lu)", GetLastError());
+            return false;
+        }
+#else
+        std::this_thread::sleep_until(wake_time);
+#endif
+        return true;
+    }
+
+    bool wait_for_work() {
+        using clock = std::chrono::steady_clock;
+        constexpr std::chrono::microseconds block_time{1000};
+        constexpr std::chrono::microseconds initial_poll_interval{8};
+        constexpr std::chrono::microseconds max_poll_interval{64};
+        static_assert(block_time > clock::duration(1), "Clock resolution is not enough for measured interval.");
+
+        auto poll_interval = initial_poll_interval;
+        const auto start = clock::now();
+        const auto deadline = start + block_time;
+        for (auto now = start; ; now = clock::now()) {
+            if (!my_arena.is_empty() && !my_arena.is_recall_requested()) {
+                return true;
+            }
+            if (now >= deadline || !my_arena.my_thread_leave.is_retention_allowed() ||
+                my_arena.my_threading_control->is_any_other_client_active()) {
+                break;
+            }
+
+            if (now - start < initial_poll_interval) {
+                prolonged_pause();
+                continue;
+            }
+            if (!sleep_retained_worker_until(std::min(now + poll_interval, deadline))) {
+                break;
+            }
+            poll_interval = std::min(2 * poll_interval, max_poll_interval);
+        }
+        return false;
     }
 
     bool is_worker_should_leave(arena_slot& slot) const {
