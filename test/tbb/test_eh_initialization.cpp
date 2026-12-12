@@ -26,6 +26,7 @@
 
 #include "oneapi/tbb/global_control.h"
 #include "oneapi/tbb/parallel_for.h"
+#include "oneapi/tbb/task_group.h"
 
 #include <atomic>
 #include <csignal>
@@ -85,9 +86,8 @@ void* dlopen(const char* filename, int flags) noexcept {
 
 namespace {
 
-enum child_result { passed, not_reached, failed };
-
-constexpr int terminate_exit_code = 42;
+// The exit codes of the child process. They differ from the ones used by sanitizers to report an error.
+enum child_result { passed = 40, not_reached, failed, terminated };
 
 // Runs the function in a new process where the library is not initialized yet, and returns its exit code.
 // The process is killed if it hangs.
@@ -112,11 +112,11 @@ bool parallel_for_works() {
     return count == 1000;
 }
 
-int fail_first_parallel_for(int allocation) {
+int fail_initialization(int allocation) {
     allocations_before_failure = allocation;
     try {
-        // A single iteration, so that no allocations are made by the algorithm splitting the range
-        tbb::parallel_for(0, 1, [](int) {});
+        // Initializes the library without running an algorithm, which can make its own allocations
+        tbb::is_current_task_group_canceling();
     } catch (const std::bad_alloc&) {
         // The library has to be usable once there is memory again
         return parallel_for_works() ? passed : failed;
@@ -128,13 +128,13 @@ int fail_first_parallel_for(int allocation) {
 
 } // namespace
 
-//! Each allocation made by the first parallel algorithm in a process fails in turn
+//! Each allocation made by the first call that initializes the library fails in turn
 //! \brief \ref error_guessing
 TEST_CASE("Failed allocation during initialization throws bad_alloc") {
     int allocation = 1;
     for (;; ++allocation) {
         CAPTURE(allocation);
-        int result = run_in_child([&] { return fail_first_parallel_for(allocation); });
+        int result = run_in_child([&] { return fail_initialization(allocation); });
         if (result == not_reached) {
             break;
         }
@@ -146,11 +146,11 @@ TEST_CASE("Failed allocation during initialization throws bad_alloc") {
 //! \brief \ref error_guessing
 TEST_CASE("Failed allocation during initialization respects terminate_on_exception") {
     int result = run_in_child([] {
-        std::set_terminate([] { _exit(terminate_exit_code); });
+        std::set_terminate([] { _exit(terminated); });
         tbb::global_control terminate_on_exception(tbb::global_control::terminate_on_exception, 1);
-        return fail_first_parallel_for(1);
+        return fail_initialization(1);
     });
-    REQUIRE(result == terminate_exit_code);
+    REQUIRE(result == terminated);
 }
 
 //! \brief \ref error_guessing
