@@ -120,8 +120,19 @@ class alignas(max_nfs_size) stack_size_control : public control_storage {
 };
 
 class alignas(max_nfs_size) terminate_on_exception_control : public control_storage {
+    // Read each time the library throws, including when the throwing thread already holds my_list_mutex,
+    // e.g. if an allocation fails under global_control_lock(). Therefore, it must be readable without the mutex.
+    std::atomic<std::size_t> my_current_value{0};
+
     std::size_t default_value() const override {
         return 0;
+    }
+    void apply_active(std::size_t new_active) override {
+        control_storage::apply_active(new_active);
+        my_current_value.store(new_active, std::memory_order_release);
+    }
+    std::size_t active_value() override {
+        return my_current_value.load(std::memory_order_acquire);
     }
 };
 
@@ -214,12 +225,18 @@ public:
         control_storage* const c = controls[gc.my_param];
 
         spin_mutex::scoped_lock lock(c->my_list_mutex);
-        if (c->my_list.empty() || c->is_first_arg_preferred(gc.my_value, c->my_active_value)) {
-            // to guarantee that apply_active() is called with current active value,
-            // calls it here and in internal_destroy() under my_list_mutex
-            c->apply_active(gc.my_value);
-        }
+        const bool is_new_active = c->my_list.empty() || c->is_first_arg_preferred(gc.my_value, c->my_active_value);
+        // The insertion can throw, so do it before the new value becomes active
         c->my_list.insert(&gc);
+        if (is_new_active) {
+            try_call([&] {
+                // to guarantee that apply_active() is called with current active value,
+                // calls it here and in internal_destroy() under my_list_mutex
+                c->apply_active(gc.my_value);
+            }).on_exception([&] {
+                erase_if_present(c, gc);
+            });
+        }
     }
 
     static void destroy(d1::global_control& gc) {
