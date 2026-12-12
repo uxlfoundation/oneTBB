@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2022-2024 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -235,8 +236,11 @@ threading_control* threading_control::create_threading_control() {
     }).on_exception([&] {
         global_control_unlock();
 
-        cache_aligned_deleter deleter{};
-        deleter(thr_control);
+        // Null if the allocation of the threading control itself failed
+        if (thr_control) {
+            cache_aligned_deleter deleter{};
+            deleter(thr_control);
+        }
     });
 
     global_control_unlock();
