@@ -186,6 +186,8 @@ protected:
   bool m_report;
 };
 
+using tcm::internal::to_string;
+
 /**
  * Checks precise distribution of concurrency. Should be used when there is no uncertainty with
  * regard to what TCM recommends.

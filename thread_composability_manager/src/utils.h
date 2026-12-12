@@ -18,6 +18,32 @@
 #include "tcm/types.h"
 #include "detail/_tcm_assert.h"
 
+namespace tcm {
+namespace internal {
+
+constexpr std::uint8_t cache_line_size = std::hardware_constructive_interference_size;
+
+template <typename T, std::uint8_t size>
+struct ring_buffer {
+    template <typename ItemType>
+    void add(ItemType&& item) {
+        buffer[position] = std::move(item);
+        position = (position + 1) % size;
+    }
+
+    bool contains(T const& item) const {
+        bool found = false;
+        for (auto&& entry : buffer)
+            found |= (entry == item);
+        return found;
+    }
+private:
+    static_assert(size * sizeof(T) <= cache_line_size,
+                  "Ring buffer is not optimized when it occupies more than one cache line");
+    alignas(cache_line_size) T buffer[size] = {};
+    std::uint8_t position{0};
+};
+
 inline std::string to_string(void* ptr) {
     constexpr unsigned max_string_length = 32; // Sufficiently large size to hold 64-bit HEX pointer
     std::string result(max_string_length, ' ');
@@ -65,5 +91,8 @@ inline std::string to_string(tcm_request_priority_t priority) {
     return std::string(priority_to_string_map[priority]);
 }
 #endif
+
+} // namespace internal
+} // namespace tcm
 
 #endif // __TCM_UTILS_HEADER

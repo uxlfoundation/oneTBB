@@ -13,18 +13,24 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <stack>
-#include <unordered_set>
 
 #include "tcm/types.h"
+#include "utils.h"
 
 namespace tcm {
 namespace internal {
 
+typedef uint32_t permit_id_t;
+
 struct thread_data_t {
-  std::mutex mutex{};
-  std::stack<std::size_t> permits{};      // Permits with which a thread is registered.
-  std::unordered_set<std::size_t> seen{}; // Permits this thread has been once registered with.
+  using thread_registration_cache_t =
+      ring_buffer<permit_id_t, /*size*/cache_line_size / sizeof(permit_id_t)>;
+  thread_registration_cache_t permit_cache; // Permits this thread has been once registered with.
+                                            // Used only by the owning thread.
+  std::mutex mutex;
+  std::stack<permit_id_t> permits; // Permits with which a thread is registered.
 };
 
 struct thread_owning_data_t {
@@ -57,10 +63,10 @@ struct tcm_permit_data_t {
 
 extern "C" {
 
-typedef uint64_t tcm_permit_epoch_t;
+typedef uint32_t tcm_permit_epoch_t;
 
 struct tcm_permit_rep_t {
-  const std::size_t permit_id{0}; // Unique permit identifier
+  const tcm::internal::permit_id_t permit_id{0}; // Unique permit identifier
   std::atomic<tcm_permit_epoch_t> epoch{0};
   tcm_permit_request_t request{}; // Holds latest corresponding request
   tcm_permit_data_t data{};
