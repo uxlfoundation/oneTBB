@@ -77,7 +77,14 @@ void require_scenario(bool condition, const char* message) {
 
 bool expected_exception(std::exception_ptr exception) {
     if (!exception)
+// There is an error in Visual Studio 15 2017 with static runtime:
+// a destructor that throws during stack unwinding gives a null exception pointer.
+// So, skip the check for such configuration.
+#if defined(_MSC_VER) && _MSC_VER >= 1910 && _MSC_VER < 1920 && !defined(_DLL) && !defined(__clang__) && !defined(__INTEL_LLVM_COMPILER)
+        return true;
+#else
         return false;
+#endif
     try {
         std::rethrow_exception(exception);
     } catch (const user_exception&) {
