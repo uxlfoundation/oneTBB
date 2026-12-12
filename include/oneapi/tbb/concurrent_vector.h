@@ -932,8 +932,17 @@ private:
 
     void destroy_elements() {
         allocator_type alloc(base_type::get_allocator());
-        for (size_type i = 0; i < this->my_size.load(std::memory_order_relaxed); ++i) {
-            allocator_traits_type::destroy(alloc, &base_type::template internal_subscript</*allow_out_of_range_access=*/false>(i));
+        const size_type count = this->my_size.load(std::memory_order_relaxed);
+        segment_table_type table = this->get_table();
+        size_type i = 0;
+        for (segment_index_type seg = 0; i < count; ++seg) {
+            // Segment pointers are biased for indexing by the global element index.
+            segment_type segment = table[seg].load(std::memory_order_acquire);
+            __TBB_ASSERT(segment != nullptr, nullptr);
+            const size_type end = i + std::min(count - i, this->segment_size(seg));
+            for (; i < end; ++i) {
+                allocator_traits_type::destroy(alloc, &segment[i]);
+            }
         }
         this->my_size.store(0, std::memory_order_relaxed);
     }
