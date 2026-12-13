@@ -2518,12 +2518,23 @@ bool isLargeObject(void *object)
         safer_dereference(&header->backRefIdx) : dereference(&header->backRefIdx);
 
     return idx.isLargeObject()
+#if __TBB_USE_ADDRESS_SANITIZER
+        // for run under AddressSanitizer, header->memoryBlock can be poisoned,
+        // so check the back reference first
+        && getBackRef(idx) == header
+        // in valid LargeObjectHdr memoryBlock is not nullptr
+        && header->memoryBlock
+        // in valid LargeObjectHdr memoryBlock points somewhere before header
+        // TODO: more strict check
+        && (uintptr_t)header->memoryBlock < (uintptr_t)header;
+#else
         // in valid LargeObjectHdr memoryBlock is not nullptr
         && header->memoryBlock
         // in valid LargeObjectHdr memoryBlock points somewhere before header
         // TODO: more strict check
         && (uintptr_t)header->memoryBlock < (uintptr_t)header
         && getBackRef(idx) == header;
+#endif
 }
 
 static inline bool isSmallObject (void *ptr)

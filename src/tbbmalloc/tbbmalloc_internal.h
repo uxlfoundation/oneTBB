@@ -335,10 +335,19 @@ public:
     main_t getMain() const { return main; }
     uint16_t getOffset() const { return offset; }
 
-#if __TBB_USE_THREAD_SANITIZER
+#if __TBB_USE_THREAD_SANITIZER || __TBB_USE_ADDRESS_SANITIZER
     friend
+#if __TBB_USE_ADDRESS_SANITIZER
+    // memory on the left from the pointer can be poisoned, do not check with AddressSanitizer
+#if defined(_MSC_VER) && !defined(__clang__)
+    __declspec(no_sanitize_address)
+#else
+    __attribute__((no_sanitize("address")))
+#endif
+#else
     __attribute__((no_sanitize("thread")))
-     BackRefIdx dereference(const BackRefIdx* ptr) {
+#endif
+    BackRefIdx dereference(const BackRefIdx* ptr) {
         BackRefIdx idx;
         idx.main = ptr->main;
         idx.largeObj = ptr->largeObj;

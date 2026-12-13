@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2020-2021 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -43,6 +44,7 @@ public:
     void deallocate_impl(void* ptr, std::size_t number_of_bytes, thread_data& td);
     void destroy();
 private:
+    static void release_small_object(small_object* obj);
     static std::int64_t cleanup_list(small_object* list);
     ~small_object_pool_impl() = default;
 private:
