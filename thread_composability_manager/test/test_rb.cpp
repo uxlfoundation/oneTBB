@@ -155,10 +155,12 @@ TEST("test_nested_clients") {
 
     const uint32_t num_left_after_outer = platform_tcm_concurrency() - outer_num_thr;
     const std::vector<int32_t> inner_requests =
-        fill_range_uniform(num_intermediate_requests, 1, num_left_after_outer + /*inheriting*/1);
+        fill_range_uniform(num_intermediate_requests,
+                    /*min*/1, /*max*/num_left_after_outer + /*inheriting*/1);
 
     for (const int32_t inner_thr : inner_requests) {
-      std::vector<int32_t> min_vals = fill_range_uniform(num_intermediate_requests, 1, inner_thr);
+      std::vector<int32_t> min_vals =
+          fill_range_uniform(num_intermediate_requests, /*min*/1, /*max*/inner_thr);
 
       for (const int32_t min_inner_thr : min_vals) {
         tcm_permit_request_t reqB = make_request(min_inner_thr, inner_thr);
