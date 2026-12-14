@@ -114,8 +114,7 @@ allocation fails. The error description can be retrieved by calling
 enum class error_reason : int {
     no_error,
     invalid_argument,
-    mmap_failed,
-    madvise_failed,
+    system_error,
     ...
 };
 
@@ -126,9 +125,10 @@ struct numa_interleaved_error {
 };
 ```
 
-`reason` indicates the source of the error. `system_error_code` contains either errno or the value
-returned by `GetLastError()` for a failed system call. `what` contains a human-readable description
-of the error.
+`reason` identifies the source of the error and corresponds to the exception type that the throwing
+allocation function would throw. `system_error_code` contains either errno or the value returned by
+`GetLastError()` for a failed system call. `what` contains a human-readable description of the
+error.
 
 The error description is stored per thread. Successful allocation calls and calls to the getter do
 not modify it. The values remain valid and unchanged until the next failed call to
