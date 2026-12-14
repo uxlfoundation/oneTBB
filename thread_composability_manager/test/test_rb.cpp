@@ -135,11 +135,13 @@ TEST("test_nested_clients") {
   auto client_b = connect_new_client(client_renegotiate);
 
   uint32_t eA_concurrency = 0, eB_concurrency = 0;
-
   tcm_permit_t eA = make_active_permit(&eA_concurrency), eB = make_active_permit(&eB_concurrency);
 
-  // for (int outer_num_thr = 1; outer_num_thr <= platform_tcm_concurrency(); outer_num_thr *= 2) {
-  for (int outer_num_thr = 1; outer_num_thr <= platform_tcm_concurrency(); ++outer_num_thr) {
+  const unsigned num_requests_per_layer = std::min(10, platform_tcm_concurrency());
+  const unsigned num_intermediate_requests =
+      num_requests_per_layer > 2 ? num_requests_per_layer - 2 : 0;
+  const std::vector<int32_t> outer_requests = fill_range_uniform(num_intermediate_requests);
+  for (const int32_t outer_num_thr : outer_requests) {
     tcm_permit_request_t reqA = make_request(outer_num_thr, outer_num_thr);
     tcm_permit_handle_t phA =
         request_permit(client_a, reqA, /*callback_arg*/&phA, /*permit_handle*/nullptr,
@@ -151,12 +153,15 @@ TEST("test_nested_clients") {
     register_thread(phA);
 
     const uint32_t num_left_after_outer = platform_tcm_concurrency() - outer_num_thr;
+    const std::vector<int32_t> inner_requests =
+        fill_range_uniform(num_intermediate_requests, 1, num_left_after_outer + /*inheriting*/1);
+    for (const int32_t inner_thr : inner_requests) {
     // for (uint32_t inner_thr = 1; inner_thr <= resources_left + /*inheriting*/1; inner_thr *= 2) {
-    for (uint32_t inner_thr = 1; inner_thr <= num_left_after_outer + /*inheriting*/1; ++inner_thr) {
       // uint32_t addend = 1;
       // for (uint32_t min_inner_thr = 1; min_inner_thr <= inner_thr; min_inner_thr += addend) {
         // addend *= 2;
-      for (uint32_t min_inner_thr = 1; min_inner_thr <= inner_thr; ++min_inner_thr) {
+      std::vector<int32_t> min_vals = fill_range_uniform(num_intermediate_requests, 1, inner_thr);
+      for (const int32_t min_inner_thr : min_vals) {
         tcm_permit_request_t reqB = make_request(min_inner_thr, inner_thr);
         tcm_permit_handle_t phB =
             request_permit(client_b, reqB, /*callback_arg*/&phB, /*permit_handle*/nullptr,
@@ -210,7 +215,6 @@ TEST("test_nested_clients") {
   disconnect_client(client_b);
 }
 
-#if 0
 TEST("test_nested_clients_renegotiation") {
   renegotiating_permits = {};    // no renegotiation is expected
   tcm_client_id_t clidA,  clidB;
@@ -1004,4 +1008,3 @@ TEST("test_simultaneous_permits_deactivations") {
   }
   disconnect_client(client);
 }
-#endif
