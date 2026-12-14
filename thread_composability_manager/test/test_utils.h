@@ -25,6 +25,32 @@
 #include <vector>
 
 /***************************************************************************************************
+ * General helpers
+ **************************************************************************************************/
+std::vector<int32_t> fill_range_uniform(unsigned num_elements_within, int32_t min, int32_t max) {
+    __TCM_ASSERT(min <= max, "Incorrect range given for filling out");
+    const unsigned delta = unsigned(max - min);
+    const float step = std::max(1.0f, float(delta) / (num_elements_within + 1));
+    const unsigned num_elements = unsigned(delta / step) + /*including max value*/1;
+    std::vector<int32_t> result(num_elements);
+    for (unsigned i = 0; i < num_elements - 1; ++i) {
+        float v = min + i * step;
+        result[i] = int32_t(v);
+    }
+    result[num_elements - 1] = max;
+    return result;
+}
+
+int32_t platform_tcm_concurrency();
+
+std::vector<int32_t> fill_concurrency_range_uniform(unsigned num_elements_within,
+                                                    int32_t min = 1,
+                                                    int32_t max = platform_tcm_concurrency())
+{
+    return fill_range_uniform(num_elements_within, min, max);
+}
+
+/***************************************************************************************************
  * Helpers for work with CPU masks
  **************************************************************************************************/
 using tcm_const_cpu_mask_t = hwloc_const_bitmap_t; // TODO: Consider introducing into TCM API
@@ -140,7 +166,6 @@ inline void extract_first_n_bits_from_process_affinity_mask(tcm_cpu_mask_t resul
     hwloc_bitmap_set(result, idx);
   }
 }
-
 
 /***************************************************************************************************
  * Helpers for testing TCM permits properties

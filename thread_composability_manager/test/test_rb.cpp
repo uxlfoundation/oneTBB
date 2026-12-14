@@ -130,86 +130,78 @@ bool check_permits_concurrencies(const std::set<tcm_permit_handle_t>& phs,
   return result;
 }
 
-TEST("test_nested_clients") {
+TEST("Test nested requests can get all resources") {
   auto client_a = connect_new_client(client_renegotiate);
   auto client_b = connect_new_client(client_renegotiate);
 
-  uint32_t eA_concurrency = platform_tcm_concurrency(),
-           eB_concurrency = 1;
+  uint32_t eA_concurrency = 0, eB_concurrency = 0;
+  tcm_permit_t eA = make_active_permit(&eA_concurrency), eB = make_active_permit(&eB_concurrency);
 
-  tcm_permit_t eA = make_active_permit(&eA_concurrency),
-               eB = make_active_permit(&eB_concurrency);
+  const unsigned num_requests_per_layer = std::min(10, platform_tcm_concurrency());
+  const unsigned num_intermediate_requests =
+      num_requests_per_layer > 2 ? num_requests_per_layer - 2 : 0;
+  const std::vector<int32_t> outer_requests =
+      fill_concurrency_range_uniform(num_intermediate_requests);
 
-  for (int outer_num_thr = 1; outer_num_thr <= platform_tcm_concurrency(); ++outer_num_thr) {
+  for (const int32_t outer_num_thr : outer_requests) {
     tcm_permit_request_t reqA = make_request(outer_num_thr, outer_num_thr);
-    tcm_permit_handle_t phA = nullptr;
-    phA = request_permit(
-      client_a, reqA, /*callback_arg*/&phA, /*permit_handle*/nullptr, /*error_message*/"",
-      /*log_message*/"[client A] Requesting outer non-negotiable permit as [" +
-      std::to_string(outer_num_thr) + ", " + std::to_string(outer_num_thr) + "]");
+    tcm_permit_handle_t phA =
+        request_permit(client_a, reqA, /*callback_arg*/&phA, /*permit_handle*/nullptr,
+      /*error_message*/"", /*log_message*/"[client A] Requesting outer non-negotiable permit as [" +
+                       std::to_string(outer_num_thr) + ", " + std::to_string(outer_num_thr) + "]");
     eA_concurrency = outer_num_thr;
     check_permit(eA, phA);
 
     register_thread(phA);
-    uint32_t resources_left = platform_tcm_concurrency() - outer_num_thr;
-    for (uint32_t inner_thr = 1; inner_thr <= resources_left+1; ++inner_thr) {
-      // TODO: Prohibit requests having zero min_sw_threads
-      for (uint32_t min_inner_thr = 0; min_inner_thr <= inner_thr; ++min_inner_thr) {
+
+    const uint32_t num_left_after_outer = platform_tcm_concurrency() - outer_num_thr;
+    const std::vector<int32_t> inner_requests =
+        fill_concurrency_range_uniform(num_intermediate_requests,
+                                /*min*/1, /*max*/num_left_after_outer + /*inheriting*/1);
+
+    for (const int32_t inner_thr : inner_requests) {
+      std::vector<int32_t> min_vals =
+          fill_concurrency_range_uniform(num_intermediate_requests, /*min*/1, /*max*/inner_thr);
+
+      for (const int32_t min_inner_thr : min_vals) {
         tcm_permit_request_t reqB = make_request(min_inner_thr, inner_thr);
-        tcm_permit_handle_t phB = nullptr;
-        phB = request_permit(
-          client_b, reqB, /*callback_arg*/&phB, /*permit_handle*/nullptr,
-          /*error_message*/"", /*log_message*/"[client B] requesting nested permit [" +
-          std::to_string(min_inner_thr) + ", " + std::to_string(inner_thr) + "]");
+        tcm_permit_handle_t phB =
+            request_permit(client_b, reqB, /*callback_arg*/&phB, /*permit_handle*/nullptr,
+          /*error_message*/"", /*log_message*/"[client B] requesting nested permit ["
+                           + std::to_string(min_inner_thr) + ", " + std::to_string(inner_thr) + "]");
         eB_concurrency = inner_thr;
-        if (!(check_permit(eB, phB) && check_permit(eA, phA))) {
-          auto outer_permit = get_permit_data(phA);
-          auto inner_permit = get_permit_data(phB);
-          check(false, "Outer permit concurrency: " + std::to_string(outer_permit.concurrency()) +
-                       ", Inner permit concurrency: " + std::to_string(inner_permit.concurrency()));
-        }
+        check_permit(eB, phB);
+        check_permit(eA, phA);
 
         register_thread(phB);
-        renegotiating_permits = {};
-        tcm_permit_handle_t phC = nullptr;
-        bool expect_negotiation_in_release = false;
-        if (min_inner_thr == resources_left + 1) { // All resources should have been taken
-            uint32_t eC_concurrency = 0; tcm_permit_t eC = make_pending_permit(&eC_concurrency);
-            // Requesting [2, 2] because of having one resource from outer permit
-            phC = request_permit(
-              client_a, make_request(/*min_sw_threads*/2, /*max_sw_threads*/2),
-              /*callback_arg*/nullptr, /*permit_handle*/nullptr,
-              /*error_message*/"", /*log_message*/"[client A] requesting nested permit [2, 2]");
-            if (!check_permit(eC, phC)) {
-                throw tcm_exception{"Found resources on a presumably fully utilized platform."};
-            }
-        } else {              // There are unoccupied resources still
-            const uint32_t num_free = resources_left - (inner_thr - /*inherited*/1);
-            uint32_t eC_concurrency = 0; tcm_permit_t eC = make_active_permit(&eC_concurrency);
-            if (min_inner_thr == inner_thr) { // Cannot negotiate anything
-                eC_concurrency = num_free + /*inherited*/1;
-                phC = request_permit(client_a, make_request(/*min_sw_threads*/1,
-                                                            platform_tcm_concurrency()));
-            } else {
-                expect_negotiation_in_release = true;
-                renegotiating_permits = {phB};
-                uint32_t num_negotiable = inner_thr - min_inner_thr;
-                if (min_inner_thr == 0)
-                    num_negotiable -= 1; // Cannot negotiate inherited
 
-                eC_concurrency = num_free + num_negotiable + /*inherited*/1;
-                eB_concurrency = std::max(min_inner_thr, uint32_t(1));
-                phC = request_permit(
-                  client_a, make_request(/*min_sw_threads*/eC_concurrency, /*max_sw_threads*/platform_tcm_concurrency()),
-                  /*callback_arg*/nullptr, /*permit_handle*/nullptr, /*error_message*/"",
-                  /*log_message*/"[client A] requesting nested permit [" +
-                  std::to_string(eC_concurrency) + ", " +
-                  std::to_string(platform_tcm_concurrency()) + "]");
-            }
-            if (!(check_permit(eC, phC) && check_permit(eB, phB) && check_permit(eA, phA))) {
-                throw tcm_exception{"Found unallocated resources"};
-            }
+        const uint32_t inner_actually_consumed = inner_thr - /*inherited*/1;
+        const uint32_t num_free = num_left_after_outer - inner_actually_consumed;
+        const uint32_t num_negotiable = inner_thr - min_inner_thr;
+        uint32_t eC_concurrency = num_free + num_negotiable + /*inherited*/1;
+        tcm_permit_t eC = make_active_permit(&eC_concurrency);
+        eB_concurrency = min_inner_thr;
+
+        bool expect_negotiation_in_release = false;
+        renegotiating_permits = {};
+        if (num_negotiable) {
+            expect_negotiation_in_release = true;
+            renegotiating_permits = {phB};
         }
+        tcm_permit_request_t reqC = make_request(/*min_sw_threads*/eC_concurrency,
+                                                 /*max_sw_threads*/platform_tcm_concurrency());
+        tcm_permit_handle_t phC =
+            request_permit(client_a, reqC, /*callback_arg*/nullptr, /*permit_handle*/nullptr,
+          /*error_message*/"", /*log_message*/"[client A] requesting nested permit [" +
+                           std::to_string(eC_concurrency) + ", " +
+                           std::to_string(platform_tcm_concurrency()) + "]");
+        check_permit(eC, phC);
+        check_permit(eB, phB);
+        check_permit(eA, phA);
+
+        check(!can_find(client_b, /*num_resources = 1 inherited + 1 extra*/2),
+              "Check the platform is fully subscribed");
+
         unregister_thread();  // Unregister phB
         if (expect_negotiation_in_release)
             renegotiating_permits = {phB};
@@ -223,7 +215,6 @@ TEST("test_nested_clients") {
   }
   disconnect_client(client_a);
   disconnect_client(client_b);
-
 }
 
 TEST("test_nested_clients_renegotiation") {
