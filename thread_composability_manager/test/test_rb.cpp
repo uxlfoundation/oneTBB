@@ -141,6 +141,7 @@ TEST("test_nested_clients") {
   const unsigned num_intermediate_requests =
       num_requests_per_layer > 2 ? num_requests_per_layer - 2 : 0;
   const std::vector<int32_t> outer_requests = fill_range_uniform(num_intermediate_requests);
+
   for (const int32_t outer_num_thr : outer_requests) {
     tcm_permit_request_t reqA = make_request(outer_num_thr, outer_num_thr);
     tcm_permit_handle_t phA =
@@ -155,12 +156,10 @@ TEST("test_nested_clients") {
     const uint32_t num_left_after_outer = platform_tcm_concurrency() - outer_num_thr;
     const std::vector<int32_t> inner_requests =
         fill_range_uniform(num_intermediate_requests, 1, num_left_after_outer + /*inheriting*/1);
+
     for (const int32_t inner_thr : inner_requests) {
-    // for (uint32_t inner_thr = 1; inner_thr <= resources_left + /*inheriting*/1; inner_thr *= 2) {
-      // uint32_t addend = 1;
-      // for (uint32_t min_inner_thr = 1; min_inner_thr <= inner_thr; min_inner_thr += addend) {
-        // addend *= 2;
       std::vector<int32_t> min_vals = fill_range_uniform(num_intermediate_requests, 1, inner_thr);
+
       for (const int32_t min_inner_thr : min_vals) {
         tcm_permit_request_t reqB = make_request(min_inner_thr, inner_thr);
         tcm_permit_handle_t phB =

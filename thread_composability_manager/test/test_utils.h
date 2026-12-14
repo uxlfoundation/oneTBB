@@ -35,7 +35,7 @@ std::vector<int32_t> fill_range_uniform(unsigned num_elements_within,
     __TCM_ASSERT(min <= max, "Incorrect interval given for concurrency generation");
     const unsigned delta = unsigned(max - min);
     const float step = std::max(1.0f, float(delta) / (num_elements_within + 1));
-    const unsigned num_elements = delta / step + /*including max value*/1;
+    const unsigned num_elements = unsigned(delta / step) + /*including max value*/1;
     std::vector<int32_t> result(num_elements);
     for (unsigned i = 0; i < num_elements - 1; ++i) {
         float v = min + i * step;
