@@ -1,6 +1,6 @@
 /*
     Copyright (c) 2005-2025 Intel Corporation
-    Copyright (c) 2025 UXL Foundation Contributors
+    Copyright (c) 2025-2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -67,6 +67,16 @@
     #define __TBB_NOINLINE(decl) decl __attribute__ ((noinline))
 #else
     #define __TBB_NOINLINE(decl) decl
+#endif
+
+// __TBB_NOINLINE places the GCC attribute after the declarator, where a function definition does not allow it
+// __TBB_NOINLINE_DEFINITION precedes the definition of a function
+#if __INTEL_COMPILER || _MSC_VER
+    #define __TBB_NOINLINE_DEFINITION __declspec(noinline)
+#elif __GNUC__
+    #define __TBB_NOINLINE_DEFINITION __attribute__ ((noinline))
+#else
+    #define __TBB_NOINLINE_DEFINITION
 #endif
 
 #define __TBB_STRING_AUX(x) #x

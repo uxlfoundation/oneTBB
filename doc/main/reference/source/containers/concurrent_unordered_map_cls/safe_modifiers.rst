@@ -1,4 +1,5 @@
 .. SPDX-FileCopyrightText: 2019-2020 Intel Corporation
+.. SPDX-FileCopyrightText: 2026 UXL Foundation Contributors
 ..
 .. SPDX-License-Identifier: CC-BY-4.0
 
@@ -38,6 +39,53 @@ Emplacing elements
     Optionally uses the parameter ``hint`` as a suggestion to where the node should be placed.
 
     **Returns**: an ``iterator`` to the inserted element or to an existing element with equal key.
+
+    **Requirements**: the type ``value_type`` must meet the ``EmplaceConstructible`` requirements
+    from the [container.requirements] ISO C++ Standard section.
+
+---------------------------------------------------------------------------------------------
+
+    .. code:: cpp
+
+        template <typename... Args>
+        std::pair<iterator, bool> try_emplace( const key_type& key, Args&&... args );
+
+        template <typename... Args>
+        std::pair<iterator, bool> try_emplace( key_type&& key, Args&&... args );
+
+    If the container has no element with the key equivalent to ``key``, inserts an element
+    whose key is constructed from ``key`` or ``std::move(key)`` and whose mapped value is
+    constructed in-place from ``args``.
+
+    Otherwise, does nothing: no element is constructed and ``key`` is not moved from.
+
+    **Returns**: ``std::pair<iterator, bool>`` where ``iterator`` points to the inserted element
+    or to an existing element with equal key. Boolean value is ``true`` if insertion took place;
+    ``false``, otherwise.
+
+    **Requirements**: the type ``value_type`` must meet the ``EmplaceConstructible`` requirements
+    from the [container.requirements] ISO C++ Standard section.
+
+---------------------------------------------------------------------------------------------
+
+    .. code:: cpp
+
+        template <typename K, typename... Args>
+        std::pair<iterator, bool> try_emplace( K&& key, Args&&... args );
+
+    If the container has no element with the key equivalent to ``key``, inserts an element
+    whose key is constructed from ``std::forward<K>(key)`` and whose mapped value is
+    constructed in-place from ``args``.
+
+    Otherwise, does nothing: no element is constructed and ``key`` is not moved from.
+
+    **Returns**: ``std::pair<iterator, bool>`` where ``iterator`` points to the inserted element
+    or to an existing element with equal key. Boolean value is ``true`` if insertion took place;
+    ``false``, otherwise.
+
+    This overload only participates in overload resolution if qualified-id
+    ``hasher::transparent_key_equal`` is valid and denotes a type, and
+    ``std::is_constructible<key_type, K&&>::value`` is ``true``.
 
     **Requirements**: the type ``value_type`` must meet the ``EmplaceConstructible`` requirements
     from the [container.requirements] ISO C++ Standard section.

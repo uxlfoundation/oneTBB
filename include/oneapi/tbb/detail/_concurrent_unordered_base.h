@@ -1,6 +1,6 @@
 /*
     Copyright (c) 2005-2025 Intel Corporation
-    Copyright (c) 2025 UXL Foundation Contributors
+    Copyright (c) 2025-2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -1019,7 +1019,8 @@ private:
     // Searches the node with the key, equivalent to key with requested order key after the node prev
     // Returns the existing node and true if the node is already in the list
     // Returns the first node with the order key, greater than requested and false if the node is not presented in the list
-    std::pair<value_node_ptr, bool> search_after( node_ptr& prev, sokey_type order_key, const key_type& key ) {
+    template <typename K>
+    std::pair<value_node_ptr, bool> search_after( node_ptr& prev, sokey_type order_key, const K& key ) {
         // NOTE: static_cast<value_node_ptr>(curr) should be done only after we would ensure
         // that the node is not a dummy node
 
@@ -1280,6 +1281,56 @@ private:
         return nullptr;
     }
 
+protected:
+    // Inserts an element constructed from args if there is no element with the key equivalent to key
+    // The element is constructed only after the search for the key fails,
+    // so nothing is constructed or moved from if the key is already in the list
+    template <typename K, typename... Args>
+    std::pair<iterator, bool> internal_try_emplace( const K& key, Args&&... args ) {
+        sokey_type hash_key = sokey_type(my_hash_compare(key));
+        sokey_type order_key = split_order_key_regular(hash_key);
+        node_ptr prev = prepare_bucket(hash_key);
+        __TBB_ASSERT(prev != nullptr, "Invalid head node");
+
+        auto search_result = search_after(prev, order_key, key);
+
+        if (search_result.second) {
+            return { iterator(search_result.first), false };
+        }
+        return internal_try_emplace_new(prev, search_result.first, order_key, std::forward<Args>(args)...);
+    }
+
+    // Constructs an element from args and inserts it between prev and curr
+    // Not inlined, so that internal_try_emplace is small enough to be inlined into its callers
+    // and a call that finds the key does not pay for the code that inserts
+    template <typename... Args>
+    __TBB_NOINLINE_DEFINITION
+    std::pair<iterator, bool> internal_try_emplace_new( node_ptr prev, node_ptr curr, sokey_type order_key,
+                                                        Args&&... args ) {
+        value_node_ptr new_node = create_node(order_key, std::forward<Args>(args)...);
+
+        // The node should be destroyed if an other thread inserts the same key first
+        // or if the key comparison throws
+        auto node_guard = make_raii_guard([&] {
+            destroy_node(new_node);
+        });
+
+        while (!try_insert(prev, new_node, curr)) {
+            // The key can be moved into the node, so the key stored in the node should be used
+            auto search_result = search_after(prev, order_key, traits_type::get_key(new_node->value()));
+            if (search_result.second) {
+                return { iterator(search_result.first), false };
+            }
+            curr = search_result.first;
+        }
+
+        node_guard.dismiss();
+        auto sz = my_size.fetch_add(1);
+        adjust_table_size(sz + 1, my_bucket_count.load(std::memory_order_acquire));
+        return { iterator(new_node), true };
+    }
+
+private:
     template <typename K>
     std::pair<value_node_ptr, value_node_ptr> internal_equal_range( const K& key ) {
         sokey_type hash_key = sokey_type(my_hash_compare(key));
