@@ -130,7 +130,7 @@ bool check_permits_concurrencies(const std::set<tcm_permit_handle_t>& phs,
   return result;
 }
 
-TEST("test_nested_clients") {
+TEST("Test nested requests can get all resources") {
   auto client_a = connect_new_client(client_renegotiate);
   auto client_b = connect_new_client(client_renegotiate);
 
