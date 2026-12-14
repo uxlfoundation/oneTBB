@@ -29,10 +29,8 @@
  **************************************************************************************************/
 int32_t platform_tcm_concurrency();
 
-std::vector<int32_t> fill_range_uniform(unsigned num_elements_within,
-                                        int32_t min = 1, int32_t max = platform_tcm_concurrency())
-{
-    __TCM_ASSERT(min <= max, "Incorrect interval given for concurrency generation");
+std::vector<int32_t> fill_range_uniform(unsigned num_elements_within, int32_t min, int32_t max) {
+    __TCM_ASSERT(min <= max, "Incorrect range given for filling out");
     const unsigned delta = unsigned(max - min);
     const float step = std::max(1.0f, float(delta) / (num_elements_within + 1));
     const unsigned num_elements = unsigned(delta / step) + /*including max value*/1;
@@ -43,6 +41,13 @@ std::vector<int32_t> fill_range_uniform(unsigned num_elements_within,
     }
     result[num_elements - 1] = max;
     return result;
+}
+
+std::vector<int32_t> fill_concurrency_range_uniform(unsigned num_elements_within,
+                                                    int32_t min = 1,
+                                                    int32_t max = platform_tcm_concurrency())
+{
+    return fill_range_uniform(num_elements_within, min, max);
 }
 
 /***************************************************************************************************

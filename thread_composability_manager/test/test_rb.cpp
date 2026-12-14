@@ -140,7 +140,8 @@ TEST("Test nested requests can get all resources") {
   const unsigned num_requests_per_layer = std::min(10, platform_tcm_concurrency());
   const unsigned num_intermediate_requests =
       num_requests_per_layer > 2 ? num_requests_per_layer - 2 : 0;
-  const std::vector<int32_t> outer_requests = fill_range_uniform(num_intermediate_requests);
+  const std::vector<int32_t> outer_requests =
+      fill_concurrency_range_uniform(num_intermediate_requests);
 
   for (const int32_t outer_num_thr : outer_requests) {
     tcm_permit_request_t reqA = make_request(outer_num_thr, outer_num_thr);
@@ -155,12 +156,12 @@ TEST("Test nested requests can get all resources") {
 
     const uint32_t num_left_after_outer = platform_tcm_concurrency() - outer_num_thr;
     const std::vector<int32_t> inner_requests =
-        fill_range_uniform(num_intermediate_requests,
-                    /*min*/1, /*max*/num_left_after_outer + /*inheriting*/1);
+        fill_concurrency_range_uniform(num_intermediate_requests,
+                                /*min*/1, /*max*/num_left_after_outer + /*inheriting*/1);
 
     for (const int32_t inner_thr : inner_requests) {
       std::vector<int32_t> min_vals =
-          fill_range_uniform(num_intermediate_requests, /*min*/1, /*max*/inner_thr);
+          fill_concurrency_range_uniform(num_intermediate_requests, /*min*/1, /*max*/inner_thr);
 
       for (const int32_t min_inner_thr : min_vals) {
         tcm_permit_request_t reqB = make_request(min_inner_thr, inner_thr);
