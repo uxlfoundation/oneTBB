@@ -135,7 +135,7 @@ description of the error.
 
 Alternatively, `reason` could be represented by `std::error_category`, associated with
 `std::error_code`. Each error category would need a singleton instance, and each `std::error_code`
-associated with that category would contains pointer to it. Although this approach supports
+associated with that category would contain a pointer to it. Although this approach supports
 decentralized extension, the need for category singletons may not justify replacing the
 `error_reason` enum in TBB library.
 
