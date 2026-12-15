@@ -110,7 +110,7 @@ The examples below show all 8 argument combinations.
 For each `tbb::allocate_numa_interleaved` overload, provide a corresponding
 `tbb::allocate_numa_interleaved_nothrow` overload that returns `nullptr` if and only if the
 allocation fails. The error description can be retrieved by calling
-`numa_interleaved_error tbb::allocate_numa_interleaved_get_last_error() noexcept` function, where
+`error_info tbb::allocate_numa_interleaved_get_last_error() noexcept` function, where
 ```c++
 #include <system_error>
 
@@ -120,7 +120,7 @@ enum class error_reason : int {
     system_error
 };
 
-struct numa_interleaved_error {
+struct error_info {
     error_reason    reason;
     // default-constructed unless reason is system_error
     std::error_code system_error_code;
