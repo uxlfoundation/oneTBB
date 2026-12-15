@@ -24,6 +24,7 @@
 #include "conformance/conformance_flowgraph.h"
 
 #include "tbb/flow_graph.h"
+#include "tbb/task_group.h"
 
 #include <algorithm>
 #include <array>
@@ -1361,3 +1362,70 @@ TEST_CASE("resource_limited_node priorities") {
     test_priorities_with_unlimited_resources();
     test_priorities_with_single_resource();
 }
+
+#if TBB_USE_EXCEPTIONS
+// A body that has to wait for its resource runs in the task that the resource notification
+// spawns. When that body throws, the request is dropped while the exception unwinds, and then
+// the scheduler calls cancel() on the same task. The request must not be dropped again.
+void test_exception_from_notified_body() {
+    using namespace tbb::flow;
+
+    using node_type = resource_limited_node<int, std::tuple<>>;
+    using ports_type = node_type::output_ports_type;
+
+    struct body_exception {};
+
+    // With a single thread, the order of events is deterministic: a thread runs the tasks it
+    // spawned itself, the most recently spawned one first
+    tbb::task_arena arena(1);
+    arena.execute([] {
+        graph g;
+        int resource_value = 1;
+        registration_tracking_limiter limiter{resource_value};
+
+        std::size_t throwing_body_calls = 0;
+        node_type throwing_node(g, unlimited, std::tie(limiter),
+            [&](int, ports_type&, int) {
+                ++throwing_body_calls;
+                throw body_exception{};
+            });
+
+        bool hold_resource = true;
+        std::size_t holder_body_calls = 0;
+        node_type holder_node(g, unlimited, std::tie(limiter),
+            [&](int, ports_type&, int) {
+                ++holder_body_calls;
+                if (!hold_resource) return;
+
+                // Form the request of the throwing node while this body holds the only resource.
+                // try_put only spawns the task that forms the request. That task is spawned after
+                // the task_group one, so it runs first while this thread waits for the group.
+                tbb::task_group tg;
+                tg.run([] {});
+                throwing_node.try_put(0);
+                tg.wait();
+
+                CHECK_MESSAGE(limiter.num_waiting_consumers() == 1,
+                              "The throwing node is not waiting for the resource");
+                CHECK(throwing_body_calls == 0);
+                // Returning releases the resource, which notifies the waiting request
+            });
+
+        holder_node.try_put(0);
+        CHECK_THROWS_AS(g.wait_for_all(), body_exception);
+        CHECK(throwing_body_calls == 1);
+        CHECK(limiter.num_waiting_consumers() == 0);
+
+        // The resource was returned, so the graph can be used again
+        hold_resource = false;
+        holder_node.try_put(1);
+        g.wait_for_all();
+        CHECK(holder_body_calls == 2);
+    });
+}
+
+//! \brief \ref error_guessing
+TEST_CASE("resource_limited_node exception from a body that waited for its resources") {
+    test_exception_from_notified_body();
+}
+#endif // TBB_USE_EXCEPTIONS

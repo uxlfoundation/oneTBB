@@ -20,8 +20,7 @@
 
 static constexpr std::size_t serial_threshold = 16;
 
-/*begin_task_group_extensions_bypassing_example*/
-#define TBB_PREVIEW_TASK_GROUP_EXTENSIONS 1
+/*begin_task_group_example*/
 #include "oneapi/tbb/task_group.h"
 
 template <typename Iterator, typename Function>
@@ -60,7 +59,7 @@ void par_for_each(RandomAccessIterator begin, RandomAccessIterator end, Function
     // Run the root task
     tg.run_and_wait(for_task<RandomAccessIterator, Function>{begin, end, std::move(f), tg});
 }
-/*end_task_group_extensions_bypassing_example*/
+/*end_task_group_example*/
 
 int main() {
     constexpr std::size_t N = 1000;

@@ -50,7 +50,6 @@ Task Group
    task_scheduler/task_group/task_group_status_enum.rst
    task_scheduler/task_group/task_handle.rst
    task_completion_handle Class (preview) <task_scheduler/task_group/task_completion_handle>
-   Task Bypass Support for task_group (preview) <task_scheduler/task_group/task_bypass>
    task_group Dynamic Dependencies (preview) <task_scheduler/task_group/dynamic_dependencies>
    Waiting for Individual Tasks in task_group (preview) <task_scheduler/task_group/wait_single_task>
 
