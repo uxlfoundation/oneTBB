@@ -44,12 +44,13 @@ description when explicitly requested.
 `std::bad_alloc` is a natural choice for an allocation function, but it does not provide the exact
 reason for the failure, which may affect how the error should be handled. `std::invalid_argument`
 is appropriate when an allocation function receives invalid arguments; these are logic errors.
-`std::system_error` is appropriate when an system call fails; these are state-dependent errors.
-Both exception types can carry a descriptive message, and `std::system_error` has room for
-error-code information such as `errno` code.
+`std::system_error` is appropriate when an system call or auxiliary memory allocation fails; these
+are state-dependent errors. Both exception types can carry a descriptive message, and
+`std::system_error` has room for error-code information such as `errno` code.
 
-It is unclear how error codes would be used beyond writing logs, so enum values have no clear
-advantage over strings for indicating what went wrong.
+It is unclear how a precise description of the failure would be used beyond writing logs, so enum
+values have no clear advantage over strings for indicating what exactly went wrong. The exception
+type distinguishes logic errors from state-dependent errors.
 
 ## How to return “what went wrong” string for non-throwing functions
 
@@ -128,14 +129,15 @@ struct numa_interleaved_error {
 ```
 
 `reason` identifies the source of the error and corresponds to the exception type that the throwing
-allocation function would throw. `system_error_code` contains either errno or the value returned by
-`GetLastError()` for a failed system call. `what` contains a human-readable description of the
-error.
+allocation function would throw. `system_error_code` contains either errno/result status or the
+value returned by `GetLastError()` for a failed system call. `what` contains a human-readable
+description of the error.
 
-`reason` can be encoded as `std::error_category` from `std::error_code`, for example, using
-`invalid_argument` for `std::error_category` and `system_error` for `std::system_category`. This
-approach is not flexible enough because it would make `error_reason` difficult to extend in the
-future.
+Alternatively, `reason` could be represented by `std::error_category`, associated with
+`std::error_code`. Each error category would need a singleton instance, and each `std::error_code`
+associated with that category would contains pointer to it. Although this approach supports
+decentralized extension, the need for category singletons may not justify replacing the
+`error_reason` enum in TBB library.
 
 The error description is stored per thread. Successful allocation calls and calls to the getter do
 not modify it. The values remain valid and unchanged until the next failed call to
@@ -155,10 +157,10 @@ reason and the system error code.
 
 ## Implementation notes
 
-Based on the analysis above, on error `allocate_numa_interleaved` should throw
-`std::invalid_argument` for invalid input arguments (i.e., when `bytes` is zero or
-`bytes_per_chunk` is not a multiple of the page size), and `std::system_error` when an underlying
-syscall fails. Both exceptions contain a string describing the error.
+Based on the analysis above, `allocate_numa_interleaved` should throw `std::invalid_argument` when
+its arguments are invalid (for example, if bytes is zero or bytes_per_chunk is not a multiple of
+the page size), and `std::system_error` when an underlying syscall fails. Both exceptions contain a
+string describing the error.
 
 On error, `allocate_numa_interleaved_nothrow` never throws and returns `nullptr`. The error
 description can be retrieved as described in the "Use a separate function that returns the error
