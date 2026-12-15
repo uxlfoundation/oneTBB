@@ -38,7 +38,7 @@ These expectations apply to pull requests, issues, discussions, and review commu
 * Verify correctness yourself: build the code, run the tests, and check the behavior and edge cases.
 * Keep your contributions focused, well-described, and maintainable. Small, self-contained changes are easier to review.
 * Report issues based on reproducible, first-hand observations. Do not submit fabricated or unverified bug reports, benchmarks, citations, or security claims.
-* Communicate with maintainers and reviewers directly, rather than through AI-generated responses.
+* Communicate with maintainers and reviewers directly, rather than through AI-generated responses. Use of AI assistants for grammar improvement or language translation is allowed.
 * If AI tools were used to assist with a contribution, disclose their use in the pull request description and describe the validation and testing you performed yourself.
 
 Contributions that are excessively large, low quality, insufficiently validated, or that the author cannot adequately explain, maintain, or discuss may be closed without further review.
