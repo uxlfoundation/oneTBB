@@ -408,7 +408,7 @@ public:
         return num_workers_active() > my_num_workers_allotted.load(std::memory_order_relaxed);
     }
 
-    void request_workers(int mandatory_delta, int workers_delta, bool wakeup_threads = false);
+    void request_concurrency(int mandatory_delta, int workers_delta, int external_delta);
 
     //! If necessary, raise a flag that there is new job in arena.
     template<arena::new_work_type work_type> void advertise_new_work();
@@ -490,7 +490,7 @@ public:
 template <arena::new_work_type work_type>
 void arena::advertise_new_work() {
     bool is_mandatory_needed = false;
-    bool are_workers_needed = false;
+    bool activated_task_pool = false;
 
     if (work_type != work_spawned) {
         // Local memory fence here and below is required to avoid missed wakeups; see the comment below.
@@ -508,11 +508,12 @@ void arena::advertise_new_work() {
     // fence might hurt overall performance more than it helps, because the fence would be executed
     // on every task pool release, even when stealing does not occur.  Since TBB allows parallelism,
     // but never promises parallelism, the missed wakeup is not a correctness problem.
-    are_workers_needed = my_pool_state.test_and_set();
+    activated_task_pool = my_pool_state.test_and_set();
 
-    if (is_mandatory_needed || are_workers_needed) {
+    if (is_mandatory_needed || activated_task_pool) {
         int mandatory_delta = is_mandatory_needed ? 1 : 0;
-        int workers_delta = are_workers_needed ? my_max_num_workers : 0;
+        int workers_delta = activated_task_pool ? my_max_num_workers : 0;
+        int external_delta = activated_task_pool ? my_num_reserved_slots : 0;
 
         if (is_mandatory_needed && is_arena_workerless()) {
             // Set workers_delta to 1 to keep arena invariants consistent
@@ -520,7 +521,11 @@ void arena::advertise_new_work() {
         }
 
         my_thread_leave.reset_if_needed();
-        request_workers(mandatory_delta, workers_delta, /* wakeup_threads = */ true);
+        request_concurrency(mandatory_delta, workers_delta, external_delta);
+        // Notify all sleeping threads that work has appeared in the arena.
+        get_waiting_threads_monitor().notify([&] (market_context context) {
+            return this == context.my_arena_addr;
+        });
     }
 }
 

@@ -350,15 +350,8 @@ bool arena::has_enqueued_tasks() {
     return !my_fifo_task_stream.empty();
 }
 
-void arena::request_workers(int mandatory_delta, int workers_delta, bool wakeup_threads) {
-    my_threading_control->adjust_demand(my_tc_client, mandatory_delta, workers_delta);
-
-    if (wakeup_threads) {
-        // Notify all sleeping threads that work has appeared in the arena.
-        get_waiting_threads_monitor().notify([&] (market_context context) {
-            return this == context.my_arena_addr;
-        });
-    }
+void arena::request_concurrency(int mandatory_delta, int workers_delta, int external_delta) {
+    my_threading_control->adjust_demand(my_tc_client, mandatory_delta, workers_delta, external_delta);
 }
 
 bool arena::has_tasks() {
@@ -376,20 +369,19 @@ bool arena::has_tasks() {
 }
 
 void arena::out_of_work() {
-    // We should try unset my_pool_state first due to keep arena invariants in consistent state
-    // Otherwise, we might have my_pool_state = false and my_mandatory_concurrency = true that is broken invariant
     bool disable_mandatory = my_mandatory_concurrency.try_clear_if([this] { return !has_enqueued_tasks(); });
-    bool release_workers = my_pool_state.try_clear_if([this] { return !has_tasks(); });
+    bool deactivated_task_pool = my_pool_state.try_clear_if([this] { return !has_tasks(); });
 
-    if (disable_mandatory || release_workers) {
+    if (disable_mandatory || deactivated_task_pool) {
         int mandatory_delta = disable_mandatory ? -1 : 0;
-        int workers_delta = release_workers ? -(int)my_max_num_workers : 0;
+        int workers_delta = deactivated_task_pool ? -(int)my_max_num_workers : 0;
+        int external_delta = deactivated_task_pool ? -(int)my_num_reserved_slots : 0;
 
         if (disable_mandatory && is_arena_workerless()) {
             // We had set workers_delta to 1 when enabled mandatory concurrency, so revert it now
             workers_delta = -1;
         }
-        request_workers(mandatory_delta, workers_delta);
+        request_concurrency(mandatory_delta, workers_delta, external_delta);
     }
 }
 
@@ -699,7 +691,7 @@ public:
             // If the calling thread occupies the slots out of external thread reserve we need to notify the
             // market that this arena requires one worker less.
             if (td.my_arena_index >= td.my_arena->my_num_reserved_slots) {
-                td.my_arena->request_workers(/* mandatory_delta = */ 0, /* workers_delta = */ -1);
+                td.my_arena->request_concurrency(/* mandatory_delta = */ 0, /* workers_delta = */ -1, /*external_delta = */ 1);
             }
 
             td.my_last_observer = nullptr;
@@ -735,7 +727,7 @@ public:
             // Notify the market that this thread releasing a one slot
             // that can be used by a worker thread.
             if (td.my_arena_index >= td.my_arena->my_num_reserved_slots) {
-                td.my_arena->request_workers(/* mandatory_delta = */ 0, /* workers_delta = */ 1);
+                td.my_arena->request_concurrency(/* mandatory_delta = */ 0, /* workers_delta = */ 1, /*external_delta=*/ -1);
             }
 
             td.leave_task_dispatcher();

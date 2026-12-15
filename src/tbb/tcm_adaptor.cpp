@@ -149,8 +149,8 @@ public:
     void request_permit(tcm_client_id_t client_id) {
         __TBB_ASSERT(tcm_request_permit, nullptr);
 
-        my_permit_request.max_sw_threads = max_workers();
-        my_permit_request.min_sw_threads = my_permit_request.max_sw_threads == 0 ? 0 : min_workers();
+        my_permit_request.max_sw_threads = max_requested_workers();
+        my_permit_request.min_sw_threads = my_permit_request.max_sw_threads == 0 ? 0 : min_requested_workers();
 
         if (my_permit_request.constraints_size > 0) {
             my_permit_request.cpu_constraints->min_concurrency = my_permit_request.min_sw_threads;
@@ -308,8 +308,9 @@ void tcm_adaptor::unregister_and_destroy_client(pm_client& c) {
 void tcm_adaptor::set_active_num_workers(int) {}
 
 
-void tcm_adaptor::adjust_demand(pm_client& c, int mandatory_delta, int workers_delta) {
+void tcm_adaptor::adjust_demand(pm_client& c, int mandatory_delta, int workers_delta, int external_delta) {
     __TBB_ASSERT(-1 <= mandatory_delta && mandatory_delta <= 1, nullptr);
+    (void)external_delta;
 
     auto& client = static_cast<tcm_client&>(c);
     {
@@ -319,7 +320,7 @@ void tcm_adaptor::adjust_demand(pm_client& c, int mandatory_delta, int workers_d
         workers_delta = client.update_request(mandatory_delta, workers_delta);
         if (workers_delta == 0) return;
 
-        if (client.max_workers() == 0) {
+        if (client.max_requested_workers() == 0) {
             client.deactivate_permit();
         } else {
             client.request_permit(my_impl->client_id);

@@ -43,7 +43,7 @@ public:
 
     void set_active_num_workers(int soft_limit) override;
 
-    void adjust_demand(pm_client& c, int mandatory_delta, int workers_delta)  override;
+    void adjust_demand(pm_client& c, int mandatory_delta, int workers_delta, int external_delta) override;
 
     bool is_connected();
 

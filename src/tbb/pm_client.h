@@ -36,11 +36,11 @@ public:
         my_arena.set_top_priority(b);
     }
 
-    int min_workers() const {
+    int min_requested_workers() const {
         return my_min_workers;
     }
 
-    int max_workers() const {
+    int max_requested_workers() const {
         return my_max_workers;
     }
 

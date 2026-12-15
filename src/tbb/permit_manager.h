@@ -36,7 +36,7 @@ public:
     virtual void unregister_and_destroy_client(pm_client& c) = 0;
 
     virtual void set_active_num_workers(int soft_limit) = 0;
-    virtual void adjust_demand(pm_client&, int mandatory_delta, int workers_delta) = 0;
+    virtual void adjust_demand(pm_client&, int mandatory_delta, int workers_delta, int external_delta) = 0;
 
     void set_thread_request_observer(thread_request_observer& tr_observer) {
         __TBB_ASSERT(!my_thread_request_observer, "set_thread_request_observer was called already?");

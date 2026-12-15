@@ -43,7 +43,7 @@ std::pair<unsigned, unsigned> threading_control_impl::calculate_workers_limits()
     unsigned workers_app_limit = global_control_active_value_unsafe(global_control::max_allowed_parallelism);
     unsigned workers_hard_limit = max(max(factor * governor::default_num_threads(), 256u), workers_app_limit);
     unsigned workers_soft_limit = calc_workers_soft_limit(workers_hard_limit);
-    
+
     return std::make_pair(workers_soft_limit, workers_hard_limit);
 }
 
@@ -158,10 +158,10 @@ unsigned threading_control_impl::max_num_workers() {
     return my_thread_dispatcher->my_num_workers_hard_limit;
 }
 
-void threading_control_impl::adjust_demand(threading_control_client tc_client, int mandatory_delta, int workers_delta) {
+void threading_control_impl::adjust_demand(threading_control_client tc_client, int mandatory_delta, int workers_delta, int external_delta) {
     auto& c = *tc_client.get_pm_client();
     my_thread_request_serializer->register_mandatory_request(mandatory_delta);
-    my_permit_manager->adjust_demand(c, mandatory_delta, workers_delta);
+    my_permit_manager->adjust_demand(c, mandatory_delta, workers_delta, external_delta);
 }
 
 bool threading_control_impl::is_any_other_client_active() {
@@ -394,8 +394,8 @@ unsigned threading_control::max_num_workers() {
     return g_threading_control ? g_threading_control->my_pimpl->max_num_workers() : 0;
 }
 
-void threading_control::adjust_demand(threading_control_client client, int mandatory_delta, int workers_delta) {
-    my_pimpl->adjust_demand(client, mandatory_delta, workers_delta);
+void threading_control::adjust_demand(threading_control_client client, int mandatory_delta, int workers_delta, int external_delta) {
+    my_pimpl->adjust_demand(client, mandatory_delta, workers_delta, external_delta);
 }
 
 bool threading_control::is_any_other_client_active() {

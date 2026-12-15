@@ -40,7 +40,7 @@ public:
     void unregister_and_destroy_client(pm_client& c) override;
 
     //! Request that arena's need in workers should be adjusted.
-    void adjust_demand(pm_client&, int mandatory_delta, int workers_delta) override;
+    void adjust_demand(pm_client&, int mandatory_delta, int workers_delta, int /*ignored*/) override;
 
     //! Set number of active workers
     void set_active_num_workers(int soft_limit) override;

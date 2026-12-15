@@ -69,45 +69,53 @@ void market::unregister_and_destroy_client(pm_client& c) {
 }
 
 void market::update_allotment() {
-    int effective_soft_limit = my_mandatory_num_requested > 0 && my_num_workers_soft_limit == 0 ? 1 : my_num_workers_soft_limit;
-    int max_workers = min(my_total_demand, effective_soft_limit);
-    __TBB_ASSERT(max_workers >= 0, nullptr);
+    const bool mandatory_only = my_num_workers_soft_limit == 0;
+    const int effective_limit = mandatory_only && my_mandatory_num_requested > 0
+        ? 1 : my_num_workers_soft_limit;
 
-    int unassigned_workers = max_workers;
-    int assigned = 0;
-    int carry = 0;
-    unsigned max_priority_level = num_priority_levels;
-    for (unsigned list_idx = 0; list_idx < num_priority_levels; ++list_idx ) {
-        int assigned_per_priority = min(my_priority_level_demand[list_idx], unassigned_workers);
-        unassigned_workers -= assigned_per_priority;
-        // We use reverse iterator there to serve last added clients first
-        for (auto it = my_clients[list_idx].rbegin(); it != my_clients[list_idx].rend(); ++it) {
-            tbb_permit_manager_client& client = static_cast<tbb_permit_manager_client&>(**it);
-            if (client.max_workers() == 0) {
+    int remaining_workers = min(my_total_demand, effective_limit);
+    __TBB_ASSERT(remaining_workers >= 0, nullptr);
+
+    bool is_top_priority = true;
+    // Lower level means higher priority
+    for (unsigned level = 0; level < num_priority_levels; ++level) {
+        const int priority_level_demand = my_priority_level_demand[level];
+        const int available = min(priority_level_demand, remaining_workers);
+        int carry = 0;
+
+        auto& clients = my_clients[level];
+        // Serve newly registered clients first.
+        for (auto it = clients.rbegin(); it != clients.rend(); ++it) {
+            auto& client = static_cast<tbb_permit_manager_client&>(**it);
+            const int requested = client.max_requested_workers();
+            if (requested == 0) {
                 client.set_allotment(0);
                 continue;
             }
 
-            if (max_priority_level == num_priority_levels) {
-                max_priority_level = list_idx;
+            int allotted;
+            if (mandatory_only) {
+                allotted = client.min_requested_workers() > 0 && remaining_workers > 0 ? 1 : 0;
+            } else if (available == priority_level_demand) {
+                allotted = requested;
+            } else {
+                const int share = requested * available + carry;
+                allotted = share / priority_level_demand;
+                carry = share % priority_level_demand;
             }
 
-            int allotted = 0;
-            if (my_num_workers_soft_limit == 0) {
-                __TBB_ASSERT(max_workers == 0 || max_workers == 1, nullptr);
-                allotted = client.min_workers() > 0 && assigned < max_workers ? 1 : 0;
-            } else {
-                int tmp = client.max_workers() * assigned_per_priority + carry;
-                allotted = tmp / my_priority_level_demand[list_idx];
-                carry = tmp % my_priority_level_demand[list_idx];
-                __TBB_ASSERT(allotted <= client.max_workers(), nullptr);
-            }
+            __TBB_ASSERT(allotted <= requested, nullptr);
             client.set_allotment(allotted);
-            client.set_top_priority(list_idx == max_priority_level);
-            assigned += allotted;
+            client.set_top_priority(is_top_priority);
+            remaining_workers -= allotted;
+        }
+
+        __TBB_ASSERT(carry == 0, nullptr);
+        if (priority_level_demand > 0) {
+            is_top_priority = false;
         }
     }
-    __TBB_ASSERT(assigned == max_workers, nullptr);
+    __TBB_ASSERT(remaining_workers == 0, nullptr);
 }
 
 void market::set_active_num_workers(int soft_limit) {
@@ -118,7 +126,7 @@ void market::set_active_num_workers(int soft_limit) {
     }
 }
 
-void market::adjust_demand(pm_client& c, int mandatory_delta, int workers_delta) {
+void market::adjust_demand(pm_client& c, int mandatory_delta, int workers_delta, int /*ignored*/) {
     __TBB_ASSERT(-1 <= mandatory_delta && mandatory_delta <= 1, nullptr);
 
     int delta{};
