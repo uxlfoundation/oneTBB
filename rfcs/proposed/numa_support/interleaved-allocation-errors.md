@@ -111,17 +111,19 @@ For each `tbb::allocate_numa_interleaved` overload, provide a corresponding
 allocation fails. The error description can be retrieved by calling
 `numa_interleaved_error tbb::allocate_numa_interleaved_get_last_error() noexcept` function, where
 ```c++
+#include <system_error>
+
 enum class error_reason : int {
     no_error,
     invalid_argument,
-    system_error,
-    ...
+    system_error
 };
 
 struct numa_interleaved_error {
-    error_reason reason;
-    int64_t      system_error_code;
-    const char  *what;
+    error_reason    reason;
+    // default-constructed unless reason is system_error
+    std::error_code system_error_code;
+    const char     *what;
 };
 ```
 
@@ -129,6 +131,11 @@ struct numa_interleaved_error {
 allocation function would throw. `system_error_code` contains either errno or the value returned by
 `GetLastError()` for a failed system call. `what` contains a human-readable description of the
 error.
+
+`reason` can be encoded as `std::error_category` from `std::error_code`, for example, using
+`invalid_argument` for `std::error_category` and `system_error` for `std::system_category`. This
+approach is not flexible enough because it would make `error_reason` difficult to extend in the
+future.
 
 The error description is stored per thread. Successful allocation calls and calls to the getter do
 not modify it. The values remain valid and unchanged until the next failed call to
