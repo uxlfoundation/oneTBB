@@ -44,7 +44,7 @@ description when explicitly requested.
 `std::bad_alloc` is a natural choice for an allocation function, but it does not provide the exact
 reason for the failure, which may affect how the error should be handled. `std::invalid_argument`
 is appropriate when an allocation function receives invalid arguments; these are logic errors.
-`std::system_error` is appropriate when an system call or auxiliary memory allocation fails; these
+`std::system_error` is appropriate when a system call or auxiliary memory allocation fails; these
 are state-dependent errors. Both exception types can carry a descriptive message, and
 `std::system_error` has room for error-code information such as `errno` code.
 
