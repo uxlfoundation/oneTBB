@@ -339,11 +339,7 @@ public:
     friend
 #if __TBB_USE_ADDRESS_SANITIZER
     // memory before the pointer can be poisoned, do not check with AddressSanitizer
-#if defined(_MSC_VER) && !defined(__clang__)
-    __declspec(no_sanitize_address)
-#else
     __attribute__((no_sanitize("address")))
-#endif
 #else
     __attribute__((no_sanitize("thread")))
 #endif
