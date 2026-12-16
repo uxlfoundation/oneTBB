@@ -10,10 +10,11 @@
 
 #include <cstdio>
 #include <cstring>
-#include <string>
-#include <sstream>
-#include <vector>
 #include <map>
+#include <new>
+#include <sstream>
+#include <string>
+#include <vector>
 
 #include "tcm/types.h"
 #include "detail/_tcm_assert.h"
