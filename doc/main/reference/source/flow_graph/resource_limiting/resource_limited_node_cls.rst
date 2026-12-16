@@ -55,7 +55,8 @@ Synopsis
                     template <typename Body, typename ResourceLimiter, typename... ResourceLimiters>
                     resource_limited_node(graph& g, std::size_t concurrency,
                                           std::tuple<ResourceLimiter&, ResourceLimiters&...> resource_limiters,
-                                          Body body);
+                                          Body body,
+                                          node_priority_t priority = no_priority);
 
                     resource_limited_node(const resource_limited_node& other);
                     ~resource_limited_node();
@@ -91,7 +92,8 @@ Member Functions
     template <typename Body, typename ResourceLimiter, typename... ResourceLimiters>
     resource_limited_node(graph& g, std::size_t concurrency,
                           std::tuple<ResourceLimiter&, ResourceLimiters&...> resource_limiters,
-                          Body body);
+                          Body body,
+                          node_priority_t priority = no_priority);
 
 **Requirements**:
 
@@ -105,6 +107,8 @@ Constructs a ``resource_limited_node`` that
 * Has concurrency threshold set to ``concurrency``.
 * Uses the ``body`` object.
 * Consumes the resources provided by each element in ``resource_limiters``.
+
+Use this constructor to specify :doc:`node priority<../node_priorities>`.
 
 .. note::
 
@@ -123,6 +127,7 @@ Constructs a ``resource_limited_node`` with the same initial state that ``other`
 
 * It belongs to the same ``graph`` object.
 * It has the same concurrency threshold.
+* It has the same priority.
 * It uses a copy of the initial body of ``other``.
 * It consumes the same set of resources.
 
