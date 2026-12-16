@@ -825,7 +825,7 @@ void test_resource_limiter_constructors(std::array<T, N>& resources) {
 
 //! \brief \ref interface
 TEST_CASE("Feature test macro") {
-    CHECK_MESSAGE(TBB_HAS_FLOW_GRAPH_RESOURCE_LIMITING == 202608, "Incorrect feature test macro");
+    CHECK_MESSAGE(TBB_HAS_FLOW_GRAPH_RESOURCE_LIMITING == 202610, "Incorrect feature test macro");
 }
 
 //! \brief \ref interface

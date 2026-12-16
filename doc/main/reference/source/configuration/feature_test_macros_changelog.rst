@@ -27,6 +27,11 @@ each feature are listed from the oldest to the most recent.
     |                                                                                    |                                             |            | constructors to support a number of          |
     |                                                                                    |                                             |            | resource handles that is known only at       |
     |                                                                                    |                                             |            | runtime.                                     |
+    |                                                                                    |                                             +------------+----------------------------------------------+
+    |                                                                                    |                                             | ``202610`` | Added node-priority support to               |
+    |                                                                                    |                                             |            | ``resource_limited_node`` and                |
+    |                                                                                    |                                             |            | priority-based arbitration in                |
+    |                                                                                    |                                             |            | ``resource_limiter``.                        |
     +------------------------------------------------------------------------------------+---------------------------------------------+------------+----------------------------------------------+
     | :ref:`parallel_phase Interface for Task Arena<parallel_phase_for_task_arena>`      | ``TBB_HAS_PARALLEL_PHASE``                  | ``202603`` | Introduced as a preview feature.             |
     |                                                                                    |                                             +------------+----------------------------------------------+
