@@ -338,7 +338,7 @@ public:
 #if __TBB_USE_THREAD_SANITIZER || __TBB_USE_ADDRESS_SANITIZER
     friend
 #if __TBB_USE_ADDRESS_SANITIZER
-    // memory on the left from the pointer can be poisoned, do not check with AddressSanitizer
+    // memory before the pointer can be poisoned, do not check with AddressSanitizer
 #if defined(_MSC_VER) && !defined(__clang__)
     __declspec(no_sanitize_address)
 #else
