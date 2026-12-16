@@ -57,7 +57,9 @@ Emplacing elements
     whose key is constructed from ``key`` or ``std::move(key)`` and whose mapped value is
     constructed in-place from ``args``.
 
-    Otherwise, does nothing: no element is constructed and ``key`` is not moved from.
+    If the search finds an element with an equivalent key, no element is constructed and
+    ``key`` and ``args`` are not moved from. If another thread inserts such an element after
+    the search, the call inserts nothing, and ``key`` and ``args`` may have been moved from.
 
     **Returns**: ``std::pair<iterator, bool>`` where ``iterator`` points to the inserted element
     or to an existing element with equal key. Boolean value is ``true`` if insertion took place;
@@ -77,7 +79,9 @@ Emplacing elements
     whose key is constructed from ``std::forward<K>(key)`` and whose mapped value is
     constructed in-place from ``args``.
 
-    Otherwise, does nothing: no element is constructed and ``key`` is not moved from.
+    If the search finds an element with an equivalent key, no element is constructed and
+    ``key`` and ``args`` are not moved from. If another thread inserts such an element after
+    the search, the call inserts nothing, and ``key`` and ``args`` may have been moved from.
 
     **Returns**: ``std::pair<iterator, bool>`` where ``iterator`` points to the inserted element
     or to an existing element with equal key. Boolean value is ``true`` if insertion took place;
