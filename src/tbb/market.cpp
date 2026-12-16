@@ -140,7 +140,8 @@ void market::adjust_demand(pm_client& c, int mandatory_delta, int workers_delta,
         my_priority_level_demand[c.priority_level()] += delta;
         my_mandatory_num_requested += mandatory_delta;
 
-        update_allotment();
+        if (delta || (mandatory_delta && my_num_workers_soft_limit == 0))
+            update_allotment();
     }
 
     notify_thread_request(delta);
