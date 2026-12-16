@@ -69,6 +69,18 @@
     #define __TBB_NOINLINE(decl) decl
 #endif
 
+#if __TBB_USE_ADDRESS_SANITIZER
+    #define __TBB_NO_SANITIZE_ADDRESS __attribute__((no_sanitize_address))
+#else
+    #define __TBB_NO_SANITIZE_ADDRESS
+#endif
+
+#if __TBB_USE_THREAD_SANITIZER
+    #define __TBB_NO_SANITIZE_THREAD __attribute__((no_sanitize_thread))
+#else
+    #define __TBB_NO_SANITIZE_THREAD
+#endif
+
 #define __TBB_STRING_AUX(x) #x
 #define __TBB_STRING(x) __TBB_STRING_AUX(x)
 

@@ -727,13 +727,10 @@ enum MemoryOrigin {
 };
 
 template<MemoryOrigin>
-#if __TBB_USE_THREAD_SANITIZER
 // We have a real race when accessing the large object header for
 // non large objects (e.g. small or foreign objects).
 // Therefore, we need to hide this access from the thread sanitizer
-__attribute__((no_sanitize("thread")))
-#endif
-bool isLargeObject(void *object);
+bool __TBB_NO_SANITIZE_THREAD isLargeObject(void *object);
 static void *internalMalloc(size_t size);
 static void internalFree(void *object);
 static void *internalPoolMalloc(MemoryPool* mPool, size_t size);
