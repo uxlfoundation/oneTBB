@@ -69,18 +69,6 @@
     #define __TBB_NOINLINE(decl) decl
 #endif
 
-#if __TBB_USE_ADDRESS_SANITIZER
-    #define __TBB_NO_SANITIZE_ADDRESS __attribute__((no_sanitize_address))
-#else
-    #define __TBB_NO_SANITIZE_ADDRESS
-#endif
-
-#if __TBB_USE_THREAD_SANITIZER
-    #define __TBB_NO_SANITIZE_THREAD __attribute__((no_sanitize_thread))
-#else
-    #define __TBB_NO_SANITIZE_THREAD
-#endif
-
 #define __TBB_STRING_AUX(x) #x
 #define __TBB_STRING(x) __TBB_STRING_AUX(x)
 
@@ -233,12 +221,20 @@
     #define __TBB_USE_OPTIONAL_RTTI (__GXX_RTTI || __RTTI || __INTEL_RTTI__)
 #endif
 
-/** Address sanitizer detection **/
+/** Sanitizers detection **/
 #ifdef __SANITIZE_ADDRESS__
     #define __TBB_USE_ADDRESS_SANITIZER 1
 #elif defined(__has_feature)
 #if __has_feature(address_sanitizer)
     #define __TBB_USE_ADDRESS_SANITIZER 1
+#endif
+#endif
+
+#if __SANITIZE_THREAD__
+    #define __TBB_USE_THREAD_SANITIZER 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+    #define __TBB_USE_THREAD_SANITIZER 1
 #endif
 #endif
 
@@ -465,12 +461,16 @@
     #endif
 #endif
 
-#if __SANITIZE_THREAD__
-    #define __TBB_USE_THREAD_SANITIZER 1
-#elif defined(__has_feature)
-#if __has_feature(thread_sanitizer)
-    #define __TBB_USE_THREAD_SANITIZER 1
+#if __TBB_USE_ADDRESS_SANITIZER
+    #define __TBB_NO_SANITIZE_ADDRESS __attribute__((no_sanitize_address))
+#else
+    #define __TBB_NO_SANITIZE_ADDRESS
 #endif
+
+#if __TBB_USE_THREAD_SANITIZER
+    #define __TBB_NO_SANITIZE_THREAD __attribute__((no_sanitize_thread))
+#else
+    #define __TBB_NO_SANITIZE_THREAD
 #endif
 
 #ifndef __TBB_USE_SANITIZERS

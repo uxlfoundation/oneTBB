@@ -335,7 +335,7 @@ public:
     main_t getMain() const { return main; }
     uint16_t getOffset() const { return offset; }
 
-#if __TBB_USE_THREAD_SANITIZER || __TBB_USE_ADDRESS_SANITIZER
+#if __TBB_USE_SANITIZERS
     // memory before the pointer can be poisoned, do not check with AddressSanitizer
     friend __TBB_NO_SANITIZE_THREAD __TBB_NO_SANITIZE_ADDRESS
     BackRefIdx dereference(const BackRefIdx* ptr) {
