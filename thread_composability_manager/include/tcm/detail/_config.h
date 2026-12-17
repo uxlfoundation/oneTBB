@@ -8,6 +8,11 @@
 #ifndef __TCM_CONFIG_HEADER
 #define __TCM_CONFIG_HEADER
 
+#if __clang__
+// According to Clang documentation, version can be vendor specific
+#define __TCM_CLANG_VERSION (__clang_major__ * 10000 + __clang_minor__ * 100 + __clang_patchlevel__)
+#endif
+
 #ifndef TCM_USE_ASSERT
 #define TCM_USE_ASSERT TCM_DEBUG
 #endif
@@ -25,7 +30,7 @@
 #define __TCM_SUPPRESS_WARNING_WITH_PUSH(w)
 #endif
 
-#define __TCM_STD_HARDWARE_INTERFERENCE_SIZES_BROKEN (__INTEL_LLVM_COMPILER && \
-                                                      __INTEL_LLVM_COMPILER <= 20240200)
+#define __TCM_STD_HARDWARE_INTERFERENCE_SIZES_PRESENT                   \
+    (__INTEL_LLVM_COMPILER > 20240200 || __TCM_CLANG_VERSION > 140006)
 
 #endif  // __TCM_CONFIG_HEADER
