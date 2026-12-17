@@ -110,7 +110,18 @@ The examples below show all 8 argument combinations.
 For each `tbb::allocate_numa_interleaved` overload, provide a corresponding
 `tbb::allocate_numa_interleaved_nothrow` overload that returns `nullptr` if and only if the
 allocation fails. The error description can be retrieved by calling
-`error_info tbb::allocate_numa_interleaved_get_last_error() noexcept` function, where
+`error_info tbb::allocate_numa_interleaved_get_last_error() noexcept` function.
+
+The function should return enough information for both online mitigation and offline analysis.
+Online mitigation requires a fast way to distinguish a state-dependent error from a logical error.
+For offline analysis, a human-readable description can be supplemented with `errno` or
+`GetLastError()`. Keeping these values separate allows the description to remain a constant string.
+
+While `std::error_code` is suitable for returning system errors, there are several ways to represent
+the reason for an error.
+
+#### Use a custom enum for error classification
+
 ```c++
 #include <system_error>
 
@@ -133,11 +144,37 @@ allocation function would throw. `system_error_code` contains either errno/resul
 value returned by `GetLastError()` for a failed system call. `what` contains a human-readable
 description of the error.
 
-Alternatively, `reason` could be represented by `std::error_category`, associated with
-`std::error_code`. Each error category would need a singleton instance, and each `std::error_code`
-associated with that category would contain a pointer to it. Although this approach supports
-decentralized extension, the need for category singletons may not justify replacing the
-`error_reason` enum in TBB library.
+#### Encode error classification to existing error category types
+
+Alternatively, `reason` could be represented by a `std::error_category` associated with a
+`std::error_code`.
+
+```c++
+#include <system_error>
+
+struct error_info {
+    std::error_code system_error_code;
+    const char     *what;
+};
+```
+In this approach, an `std::error_code` whose category is `generic_category` represents a logical
+error, while one whose category is `system_category` represents a state-dependent error.
+
+#### Use a new error category to classify errors
+
+`<system_error>` provides a rich set of error-classification facilities. A more advanced approach
+is to use `std::error_condition` for this purpose, as described by [Boost
+community](https://www.boost.org/doc/libs/latest/libs/system/doc/html/system.html#usage_defining_library_specific_error_conditions).
+
+An advantage of this approach is that several Boost projects use it. Disadvantages include the
+requirement to implement an error category as a singleton, return a `std::string` from
+`std::error_category::message()`, and write a substantial amount of boilerplate code.
+
+* * *
+
+Of these options, encoding the classification using existing error category types seems preferable
+because it is lightweight enough and supports all currently required functionality. However, its
+extending requires adding a new error category.
 
 The error description is stored per thread. Successful allocation calls and calls to the getter do
 not modify it. The values remain valid and unchanged until the next failed call to
@@ -153,7 +190,8 @@ may require knowing exactly what went wrong. In common cases, such as logging an
 terminating or falling back to another allocation method, `what` provides a convenient description
 for logging. Unlike `GetLastError`/`FormatMessage` pair, the human-readable description is returned
 immediately. This makes it possible to provide a single description that reflects both the error
-reason and the system error code.
+reason and the system error code (This is a quality-of-implementation feature and may not be
+available when handling an out-of-memory condition.).
 
 ## Implementation notes
 
