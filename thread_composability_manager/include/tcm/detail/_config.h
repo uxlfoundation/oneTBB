@@ -8,11 +8,6 @@
 #ifndef __TCM_CONFIG_HEADER
 #define __TCM_CONFIG_HEADER
 
-#if __clang__
-// According to Clang documentation, version can be vendor specific
-#define __TCM_CLANG_VERSION (__clang_major__ * 10000 + __clang_minor__ * 100 + __clang_patchlevel__)
-#endif
-
 #ifndef TCM_USE_ASSERT
 #define TCM_USE_ASSERT TCM_DEBUG
 #endif
