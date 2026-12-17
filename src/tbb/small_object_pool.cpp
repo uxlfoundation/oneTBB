@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2020-2025 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -20,6 +21,13 @@
 #include "governor.h"
 #include "thread_data.h"
 #include "task_dispatcher.h"
+
+#if __TBB_USE_ADDRESS_SANITIZER
+#include <sanitizer/asan_interface.h>
+#else
+#define ASAN_POISON_MEMORY_REGION(addr, size) ((void)0)
+#define ASAN_UNPOISON_MEMORY_REGION(addr, size) ((void)0)
+#endif
 
 #include <cstddef>
 
@@ -53,11 +61,13 @@ void* small_object_pool_impl::allocate_impl(d1::small_object_pool*& allocator, s
         if (m_private_list) {
             obj = m_private_list;
             m_private_list = m_private_list->next;
+            ASAN_UNPOISON_MEMORY_REGION(obj + 1, small_object_size - sizeof(small_object));
         } else if (m_public_list.load(std::memory_order_relaxed)) {
             // No fence required for read of my_public_list above, because std::atomic::exchange() has a fence.
             obj = m_public_list.exchange(nullptr);
             __TBB_ASSERT( obj, "another thread emptied the my_public_list" );
             m_private_list = obj->next;
+            ASAN_UNPOISON_MEMORY_REGION(obj + 1, small_object_size - sizeof(small_object));
         } else {
             obj = new (cache_aligned_allocate(small_object_size)) small_object{nullptr};
             ++m_private_counter;
@@ -90,6 +100,8 @@ void small_object_pool_impl::deallocate_impl(void* ptr, std::size_t number_of_by
 
     if (number_of_bytes <= small_object_size) {
         auto obj = new (ptr) small_object{nullptr};
+        // Leave the free-list header accessible and poison the payload before publishing the block.
+        ASAN_POISON_MEMORY_REGION(obj + 1, small_object_size - sizeof(small_object));
         if (td.my_small_object_pool == this) {
             obj->next = m_private_list;
             m_private_list = obj;
@@ -98,8 +110,7 @@ void small_object_pool_impl::deallocate_impl(void* ptr, std::size_t number_of_by
 
             for (;;) {
                 if (old_public_list == dead_public_list) {
-                    obj->~small_object();
-                    cache_aligned_deallocate(obj);
+                    release_small_object(obj);
                     if (++m_public_counter == 0)
                     {
                         this->~small_object_pool_impl();
@@ -118,6 +129,12 @@ void small_object_pool_impl::deallocate_impl(void* ptr, std::size_t number_of_by
     }
 }
 
+void small_object_pool_impl::release_small_object(small_object* obj) {
+    ASAN_UNPOISON_MEMORY_REGION(obj + 1, small_object_size - sizeof(small_object));
+    obj->~small_object();
+    cache_aligned_deallocate(obj);
+}
+
 std::int64_t small_object_pool_impl::cleanup_list(small_object* list)
 {
     std::int64_t removed_count{};
@@ -125,8 +142,7 @@ std::int64_t small_object_pool_impl::cleanup_list(small_object* list)
     while (list) {
         small_object* current = list;
         list = list->next;
-        current->~small_object();
-        cache_aligned_deallocate(current);
+        release_small_object(current);
         ++removed_count;
     }
     return removed_count;

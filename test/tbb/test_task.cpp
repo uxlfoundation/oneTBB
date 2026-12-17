@@ -29,6 +29,10 @@
 #include "tbb/global_control.h"
 #include "tbb/concurrent_vector.h"
 
+#if __TBB_USE_ADDRESS_SANITIZER
+#include <sanitizer/asan_interface.h>
+#endif
+
 #include <atomic>
 #include <thread>
 #include <deque>
@@ -864,6 +868,46 @@ TEST_CASE("Check correct arena destruction with enqueue") {
         tbb::finalize(handle, std::nothrow_t{});
     }
 }
+
+#if __TBB_USE_ADDRESS_SANITIZER
+//! \brief \ref regression
+TEST_CASE("ASan poisoning of cached small-object blocks") {
+    constexpr std::size_t block_size = 256;
+    constexpr std::size_t header_size = sizeof(void*);
+    constexpr std::size_t request_size = 64;
+
+    for (bool cross_thread : {false, true}) {
+        // Start with empty free lists, in particular for the public-list case.
+        std::thread owner([cross_thread] {
+            CAPTURE(cross_thread);
+            tbb::detail::d1::small_object_pool* pool = nullptr;
+            auto block = static_cast<unsigned char*>(tbb::detail::r1::allocate(pool, request_size));
+            CHECK(__asan_region_is_poisoned(block, block_size) == nullptr);
+
+            auto release = [&] { tbb::detail::r1::deallocate(*pool, block, request_size); };
+            if (cross_thread) {
+                std::thread releaser(release);
+                releaser.join();
+            } else {
+                release();
+            }
+
+            CHECK(__asan_region_is_poisoned(block, header_size) == nullptr);
+            std::size_t poisoned_bytes = 0;
+            for (std::size_t i = header_size; i < block_size; ++i) {
+                poisoned_bytes += __asan_address_is_poisoned(block + i) != 0;
+            }
+            CHECK(poisoned_bytes == block_size - header_size);
+
+            auto reused = tbb::detail::r1::allocate(pool, block_size);
+            CHECK(reused == block);
+            CHECK(__asan_region_is_poisoned(reused, block_size) == nullptr);
+            tbb::detail::r1::deallocate(*pool, reused, block_size);
+        });
+        owner.join();
+    }
+}
+#endif // __TBB_USE_ADDRESS_SANITIZER
 
 #if !__TBB_USE_ADDRESS_SANITIZER
 // The test enforces memory leak of observers, expecting that by the time when scheduler releases 
