@@ -22,7 +22,11 @@
 namespace tcm {
 namespace internal {
 
-constexpr std::uint8_t cache_line_size = std::hardware_constructive_interference_size;
+#if __TCM_STD_HARDWARE_INTERFERENCE_SIZES_BROKEN
+inline constexpr std::uint8_t cache_line_size = 64;
+#else
+inline constexpr std::uint8_t cache_line_size = std::hardware_constructive_interference_size;
+#endif
 
 template <typename T, std::uint8_t size>
 struct ring_buffer {

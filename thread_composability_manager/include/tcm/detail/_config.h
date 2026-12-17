@@ -25,4 +25,7 @@
 #define __TCM_SUPPRESS_WARNING_WITH_PUSH(w)
 #endif
 
+#define __TCM_STD_HARDWARE_INTERFERENCE_SIZES_BROKEN (__INTEL_LLVM_COMPILER && \
+                                                      __INTEL_LLVM_COMPILER <= 20240200)
+
 #endif  // __TCM_CONFIG_HEADER
