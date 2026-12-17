@@ -158,7 +158,9 @@ struct error_info {
 };
 ```
 In this approach, an `std::error_code` whose category is `generic_category` represents a logical
-error, while one whose category is `system_category` represents a state-dependent error.
+error, while one whose category is `system_category` represents a state-dependent error. To work
+around the singleton issue, `std::error_code` should be created in a public header rather than
+inside the TBB library.
 
 #### Use a new error category to classify errors
 
@@ -180,7 +182,8 @@ The error description is stored per thread. Successful allocation calls and call
 not modify it. The values remain valid and unchanged until the next failed call to
 `allocate_numa_interleaved_nothrow` in the same thread, or until that thread terminates. The user
 must not modify or free the returned string. Before the first failed call to
-`allocate_numa_interleaved_nothrow` in a thread, `reason` is `no_error`.
+`allocate_numa_interleaved_nothrow` in a thread, `reason` is `no_error` and the stored
+`std::error_code` has its default value.
 
 The semantics of `tbb::allocate_numa_interleaved_get_last_error()` are similar to those of Windows'
 `GetLastError()`, so they should be familiar to users.
