@@ -59,3 +59,7 @@ CMakeSettings.json
 # -------- CTags --------
 .tags
 .ctags
+
+# -------- Bazel --------
+MODULE.bazel.lock
+bazel-*

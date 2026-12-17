@@ -87,7 +87,7 @@ If you use Bzlmod, you can fetch oneTBB with the [Bazel Central Registry](https:
 Add the following line to your `MODULE.bazel` file:
 
 ```bazel
-bazel_dep(name = "onetbb", version = "2021.13.0")
+bazel_dep(name = "onetbb", version = "2023.2.0")
 ```
 
 ## Build oneTBB using Bazel
