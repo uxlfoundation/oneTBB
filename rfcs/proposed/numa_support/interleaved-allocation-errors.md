@@ -173,8 +173,8 @@ requirement to implement an error category as a singleton, return a `std::string
 * * *
 
 Of these options, encoding the classification using existing error category types seems preferable
-because it is lightweight enough and supports all currently required functionality. However, its
-extending requires adding a new error category.
+because it is lightweight enough and supports all currently required functionality. However,
+extending it requires adding a new error category.
 
 The error description is stored per thread. Successful allocation calls and calls to the getter do
 not modify it. The values remain valid and unchanged until the next failed call to
