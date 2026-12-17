@@ -113,6 +113,12 @@
     #define __TBB_W(name) name
 #endif
 
+#ifdef __has_feature
+    #define __TBB_BUILD_COMPILER_HAS_FEATURE(x) __has_feature(x)
+#else
+    #define __TBB_BUILD_COMPILER_HAS_FEATURE(x) 0
+#endif
+
 /** User controlled TBB features & modes **/
 
 #ifndef TBB_USE_DEBUG
@@ -222,20 +228,12 @@
 #endif
 
 /** Sanitizers detection **/
-#ifdef __SANITIZE_ADDRESS__
+#if __SANITIZE_ADDRESS__ || __TBB_BUILD_COMPILER_HAS_FEATURE(address_sanitizer)
     #define __TBB_USE_ADDRESS_SANITIZER 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-    #define __TBB_USE_ADDRESS_SANITIZER 1
-#endif
 #endif
 
-#if __SANITIZE_THREAD__
+#if __SANITIZE_THREAD__ || __TBB_BUILD_COMPILER_HAS_FEATURE(thread_sanitizer)
     #define __TBB_USE_THREAD_SANITIZER 1
-#elif defined(__has_feature)
-#if __has_feature(thread_sanitizer)
-    #define __TBB_USE_THREAD_SANITIZER 1
-#endif
 #endif
 
 /** Library features presence macros **/
