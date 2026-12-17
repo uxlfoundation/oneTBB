@@ -1963,7 +1963,8 @@ TEST_CASE("Test for task arena entry consistency") {
 #endif
 
 #if (__TBB_x86_32 || __TBB_x86_64) && !__TBB_CPU_CTL_ENV_CONTROL87
-//! Regression test for https://github.com/uxlfoundation/oneTBB/issues/2335
+//! Test that workers run tasks with the x87 precision control captured by the arena.
+//! (see https://github.com/uxlfoundation/oneTBB/issues/2335)
 //! \brief \ref regression
 TEST_CASE("Workers run tasks with the x87 precision control captured by the arena") {
     TestArenaX87PrecisionControl();
