@@ -444,7 +444,9 @@ void TestArenaEntryConsistency() {
         body.test(i);
 }
 
-#if (__TBB_x86_32 || __TBB_x86_64) && !__TBB_CPU_CTL_ENV_CONTROL87
+// Not keyed on __TBB_CPU_CTL_ENV_CONTROL87: the test has to keep running on MinGW if cpu_ctl_env
+// went back to _control87() there.
+#if (__TBB_x86_32 || __TBB_x86_64) && (!_WIN32 || __MINGW32__)
 // FPModeContext covers rounding and SSE modes only; precision control needs the raw x87 control word.
 std::uint16_t GetX87ControlWord() {
     std::uint16_t cw;
@@ -465,22 +467,18 @@ void TestArenaX87PrecisionControl() {
         const auto expected = std::uint16_t((original & ~precision_mask) | precision);
         SetX87ControlWord(expected);
 
-        tbb::task_arena arena;
+        // No slot is reserved for external threads, so a worker runs the enqueued task.
+        tbb::task_arena arena(1, 0);
         arena.initialize(); // capture FP settings to arena
-        const int n_threads = arena.max_concurrency();
-        utils::SpinBarrier barrier(n_threads);
-        std::vector<std::uint16_t> observed(n_threads);
-
-        // The barrier makes each thread of the arena, workers included, run one iteration.
-        arena.execute([&] {
-            tbb::parallel_for(0, n_threads, [&](int i) {
-                barrier.wait();
-                observed[i] = GetX87ControlWord();
-            }, tbb::simple_partitioner());
+        std::uint16_t observed = 0;
+        std::atomic<bool> done{false};
+        arena.enqueue([&] {
+            observed = GetX87ControlWord();
+            done.store(true, std::memory_order_release);
         });
+        utils::SpinWaitUntilEq(done, true);
 
-        for (std::uint16_t cw : observed)
-            CHECK(cw == expected);
+        CHECK(observed == expected);
     }
 
     SetX87ControlWord(original);
@@ -1962,7 +1960,7 @@ TEST_CASE("Test for task arena entry consistency") {
 }
 #endif
 
-#if (__TBB_x86_32 || __TBB_x86_64) && !__TBB_CPU_CTL_ENV_CONTROL87
+#if (__TBB_x86_32 || __TBB_x86_64) && (!_WIN32 || __MINGW32__)
 //! Test that workers run tasks with the x87 precision control captured by the arena.
 //! (see https://github.com/uxlfoundation/oneTBB/issues/2335)
 //! \brief \ref regression
