@@ -119,8 +119,10 @@ void governor::release_resources () {
 #endif /* TBB_USE_ASSERT */
 
     system_topology::destroy();
-    dynamic_unlink_all();
+    // global_control storage is freed through the cache-aligned allocator,
+    // which may point into tbbmalloc, so release it before unloading tbbmalloc
     global_control_release();
+    dynamic_unlink_all();
 }
 
 rml::tbb_server* governor::create_rml_server ( rml::tbb_client& client ) {
