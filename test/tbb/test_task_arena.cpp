@@ -1,6 +1,6 @@
 /*
     Copyright (c) 2005-2025 Intel Corporation
-    Copyright (c) 2025 UXL Foundation Contributors
+    Copyright (c) 2025-2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -39,6 +39,7 @@
 #include <atomic>
 #include <algorithm>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
@@ -442,6 +443,49 @@ void TestArenaEntryConsistency() {
     for (int i = 0; i < 100; i++) // not less than 32 = 2^5 of entry types
         body.test(i);
 }
+
+#if (__TBB_x86_32 || __TBB_x86_64) && !__TBB_CPU_CTL_ENV_CONTROL87
+// FPModeContext covers rounding and SSE modes only; precision control needs the raw x87 control word.
+std::uint16_t GetX87ControlWord() {
+    std::uint16_t cw;
+    __asm__ __volatile__("fnstcw %0" : "=m"(cw));
+    return cw;
+}
+
+void SetX87ControlWord(std::uint16_t cw) {
+    __asm__ __volatile__("fldcw %0" : : "m"(cw));
+}
+
+void TestArenaX87PrecisionControl() {
+    const std::uint16_t precision_mask = 0x0300;
+    const std::uint16_t original = GetX87ControlWord();
+
+    // 24-, 53- and 64-bit precision
+    for (int precision : { 0x0000, 0x0200, 0x0300 }) {
+        const auto expected = std::uint16_t((original & ~precision_mask) | precision);
+        SetX87ControlWord(expected);
+
+        tbb::task_arena arena;
+        arena.initialize(); // capture FP settings to arena
+        const int n_threads = arena.max_concurrency();
+        utils::SpinBarrier barrier(n_threads);
+        std::vector<std::uint16_t> observed(n_threads);
+
+        // The barrier makes each thread of the arena, workers included, run one iteration.
+        arena.execute([&] {
+            tbb::parallel_for(0, n_threads, [&](int i) {
+                barrier.wait();
+                observed[i] = GetX87ControlWord();
+            }, tbb::simple_partitioner());
+        });
+
+        for (std::uint16_t cw : observed)
+            CHECK(cw == expected);
+    }
+
+    SetX87ControlWord(original);
+}
+#endif
 //--------------------------------------------------
 // Test that the requested degree of concurrency for task_arena is achieved in various conditions
 class TestArenaConcurrencyBody : utils::NoAssign {
@@ -1915,6 +1959,14 @@ TEST_CASE("Test for concurrent functionality") {
 //! \brief \ref requirement \ref error_guessing
 TEST_CASE("Test for task arena entry consistency") {
     TestArenaEntryConsistency();
+}
+#endif
+
+#if (__TBB_x86_32 || __TBB_x86_64) && !__TBB_CPU_CTL_ENV_CONTROL87
+//! Regression test for https://github.com/uxlfoundation/oneTBB/issues/2335
+//! \brief \ref regression
+TEST_CASE("Workers run tasks with the x87 precision control captured by the arena") {
+    TestArenaX87PrecisionControl();
 }
 #endif
 
