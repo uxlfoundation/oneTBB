@@ -25,4 +25,6 @@
 #define __TCM_SUPPRESS_WARNING_WITH_PUSH(w)
 #endif
 
+#define __TCM_CPP17_HW_INTERFERENCE_SIZE_PRESENT (__cpp_lib_hardware_interference_size)
+
 #endif  // __TCM_CONFIG_HEADER
