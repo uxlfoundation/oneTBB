@@ -1,6 +1,6 @@
 /*
     Modifications Copyright (c) 2020-2025 Intel Corporation
-    Modifications Copyright (c) 2025 UXL Foundation Contributors
+    Modifications Copyright (c) 2025-2026 UXL Foundation Contributors
     Modifications Licensed under the Apache License, Version 2.0;
     You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
 */
@@ -611,6 +611,22 @@ struct doctest_thread_local_wrapper {
 private:
     union { T value; };
     bool initialized = false;
+};
+#elif defined(__MINGW32__) && DOCTEST_GCC
+// GCC emulates TLS on MinGW-w64, and at thread exit the runtime frees a thread_local's storage
+// before it runs the thread_local's destructor, so a non-trivially destructible thread_local
+// corrupts the heap (https://github.com/doctest/doctest/issues/501,
+// https://github.com/mingw-w64/mingw-w64/issues/80). Keep only a pointer in TLS and leak the
+// object. Not needed with native TLS (GCC 16 configured with --enable-tls).
+template <typename T>
+struct doctest_thread_local_wrapper {
+    T& get() {
+        if( !ptr )
+            ptr = new T();
+        return *ptr;
+    }
+private:
+    T* ptr = nullptr;
 };
 #else  // DOCTEST_MSVC
 template <typename T>
