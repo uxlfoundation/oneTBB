@@ -30,7 +30,6 @@
 #define __TCM_SUPPRESS_WARNING_WITH_PUSH(w)
 #endif
 
-#define __TCM_STD_HARDWARE_INTERFERENCE_SIZES_PRESENT                   \
-    (__INTEL_LLVM_COMPILER > 20240200 || __TCM_CLANG_VERSION > 140006)
+#define __TCM_CPP17_HW_INTERFERENCE_SIZE_PRESENT (__cpp_lib_hardware_interference_size)
 
 #endif  // __TCM_CONFIG_HEADER

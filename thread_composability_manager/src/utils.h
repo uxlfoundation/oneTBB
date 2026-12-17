@@ -22,7 +22,7 @@
 namespace tcm {
 namespace internal {
 
-#if __TCM_STD_HARDWARE_INTERFERENCE_SIZES_PRESENT
+#if __TCM_CPP17_HW_INTERFERENCE_SIZE_PRESENT
 inline constexpr std::uint8_t cache_line_size = std::hardware_constructive_interference_size;
 #else
 inline constexpr std::uint8_t cache_line_size = 64;
