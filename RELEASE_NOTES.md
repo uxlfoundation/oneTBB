@@ -21,12 +21,12 @@
 
 ## :tada: New Features
 - task bypass in ``task_group`` is now a fully supported feature.
-- When ``terminate_on_exception`` is enabled via the global control, triggered exceptions are processed by the custom assertion handler.
+- When ``terminate_on_exception`` is enabled via a ``global_control`` object, triggered exceptions will be processed by the custom assertion handler if set.
 
 ## :hammer: Issues Fixed
 - Fixed a crash in the memory allocator that could occur when returning empty slab blocks during thread or process shutdown.
 - Fixed the signature of ``concurrent_hash_map::find()`` with const_accessor.
-- Fixed a leak of the interleaved memory during deallocation under Windows*.
+- Fixed a memory leak in ``deallocate_interleaved`` under Windows*.
 - Fixed a leak in the ``concurrent_hash_map`` move assignment operator.
 - Fixed overflow in ``concurrent_vector::grow_to_at_least()``.
 - Use the correct value of ``tbb::global_control::thread_stack_size`` when multiple values are set.
@@ -34,7 +34,7 @@
 - Fixed a race condition in ``concurrent_vector::at()``.
 - Fixed exception handling support in the Flow Graph destructor.
 - Enabled Windows* 26H1 support for tbbmalloc_proxy.
-- Fixed polymorphic memory resource feature detection in libc++.
+- Fixed the detection of polymorphic memory resource feature in libc++.
 - Fixed exception handling support in the allocators if the computed allocation size causes overflow.
 - Fixed a build when using Android* NDK.
 
