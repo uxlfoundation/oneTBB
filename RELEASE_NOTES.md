@@ -14,6 +14,50 @@
 * limitations under the License.
 *******************************************************************************/-->
 
+# oneTBB 2023.3 Release Notes
+
+## :rocket: Preview Features
+- Preview features ``resource_limited_node`` and ``resource_limiter` now support node priorities.
+
+## :tada: New Features
+- task bypass in ``task_group`` is now a fully supported feature.
+- When ``terminate_on_exception`` is enabled via the global control, triggered exceptions are processed by the custom assertion handler.
+
+## :hammer: Issues Fixed
+- Fixed a crash in the memory allocator that could occur when returning empty slab blocks during thread or process shutdown.
+- Fixed the signature of concurrent_hash_map::find() with const_accessor.
+- Fixed a leak of the interleaved memory during deallocation under Windows*.
+- Fixed a leak in the concurrent_hash_map move assignment operator.
+- Fixed overflow in concurrent_vector::grow_to_at_least().
+- Use the correct value of tbb::global_control::thread_stack_size when multiple values are set.
+- Fixed a crash during a process shutdown caused by an incorrect plugin initialization order.
+- Fixed a race condition in concurrent_vector::at().
+- Fixed exception handling support in the Flow Graph destructor.
+- Enabled Windows* 26H1 support for tbbmalloc_proxy.
+- Fixed polymorphic memory resource feature detection in libc++.
+- Fixed exception handling support in the allocators if the computed allocation size causes overflow.
+- Fixed a build when using Android* NDK.
+
+## :octocat: Open-Source Contributions Integrated
+- Fixed linking of ``tbbmalloc`` for pure C consumers when libstdc++ assertions are enabled (for example, via ``_GLIBCXX_ASSERTIONS`` or GCC ``-fhardened``). Contributed by Dustin Kirkland (https://github.com/uxlfoundation/oneTBB/pull/2239).
+- Updated Python* discovery for newer CMake versions, fixing configuration warnings. Contributed by Jayanth C (https://github.com/uxlfoundation/oneTBB/pull/2226).
+- Fixed a deadlock in oneTBB synchronization primitives on AArch64* systems. Contributed by Sergei Aleksandrovich (https://github.com/uxlfoundation/oneTBB/pull/2136).
+- Fixed UndefinedBehaviorSanitizer build when using Clang*. Contributed by sergeyn (https://github.com/uxlfoundation/oneTBB/pull/2151).
+- Fixed ThreadSanitizer build when using GCC*. Contributed by Mateusz Jakub Fila (https://github.com/uxlfoundation/oneTBB/pull/2191).
+- Fixed topology discovery on sandbox systems without accessible topology paths. Contributed by Martin Weinelt (https://github.com/uxlfoundation/oneTBB/pull/2194).
+
+
+## :rotating_light: Known Limitations
+- The ``oneapi::tbb::info`` namespace interfaces might unexpectedly change the process affinity mask on Windows* OS systems (see https://github.com/open-mpi/hwloc/issues/366 for details) when using hwloc version lower than 2.5.
+- Using a hwloc version other than 1.11, 2.0, or 2.5 may cause an undefined behavior on Windows OS. See https://github.com/open-mpi/hwloc/issues/477 for details.
+- The NUMA topology may be detected incorrectly on Windows* OS machines where the number of NUMA node threads exceeds the size of 1 processor group.
+- On Windows OS on ARM64*, when compiling an application using oneTBB with the Microsoft* Compiler, the compiler issues a warning C4324 that a structure was padded due to the alignment specifier. Consider suppressing the warning by specifying /wd4324 to the compiler command line.
+- When CPU resource coordination is enabled by setting the TCM_ENABLE environment variable to 1, tasks from a lower-priority ``task_arena`` might be executed before tasks from a higher-priority ``task_arena``.
+- Using oneTBB on WASM* may cause applications to run in a single thread. See [Limitations of WASM Support](https://github.com/uxlfoundation/oneTBB/blob/master/WASM_Support.md#limitations).
+
+> **_NOTE:_**  To see known limitations that impact all versions of oneTBB, refer to [oneTBB Documentation](https://uxlfoundation.github.io/oneTBB/main/intro/limitations.html).
+
+
 # oneTBB 2023.2 Release Notes
 
 ## :rocket: Preview Features
