@@ -25,10 +25,7 @@
 
 ## :hammer: Issues Fixed
 - Fixed a crash in the memory allocator that could occur when returning empty slab blocks during thread or process shutdown.
-- Fixed the signature of ``concurrent_hash_map::find()`` with const_accessor.
 - Fixed a memory leak in ``deallocate_interleaved`` under Windows*.
-- Fixed a leak in the ``concurrent_hash_map`` move assignment operator.
-- Fixed overflow in ``concurrent_vector::grow_to_at_least()``.
 - Use the correct value of ``tbb::global_control::thread_stack_size`` when multiple values are set.
 - Fixed a crash during a process shutdown caused by an incorrect plugin initialization order.
 - Fixed a race condition in ``concurrent_vector::at()``.
@@ -45,7 +42,9 @@
 - Fixed UndefinedBehaviorSanitizer build when using Clang*. Contributed by sergeyn (https://github.com/uxlfoundation/oneTBB/pull/2151).
 - Fixed ThreadSanitizer build when using GCC*. Contributed by Mateusz Jakub Fila (https://github.com/uxlfoundation/oneTBB/pull/2191).
 - Fixed topology discovery on sandbox systems without accessible topology paths. Contributed by Martin Weinelt (https://github.com/uxlfoundation/oneTBB/pull/2194).
-
+- Fixed the signature of ``concurrent_hash_map::find()`` with const_accessor. Contributed by Arthur031221 (https://github.com/uxlfoundation/oneTBB/pull/2200).
+- Fixed a leak in the ``concurrent_hash_map`` move assignment operator. Contributed by Arthur031221 (https://github.com/uxlfoundation/oneTBB/pull/2236).
+- Fixed overflow in ``concurrent_vector::grow_to_at_least()``. Contributed by Isha Jain (https://github.com/uxlfoundation/oneTBB/pull/2256).
 
 ## :rotating_light: Known Limitations
 - The ``oneapi::tbb::info`` namespace interfaces might unexpectedly change the process affinity mask on Windows* OS systems (see https://github.com/open-mpi/hwloc/issues/366 for details) when using hwloc version lower than 2.5.
