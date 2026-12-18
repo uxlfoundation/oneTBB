@@ -36,16 +36,25 @@
 #endif
 
 int g_num_inputs = 100;
+int g_head_start = 50;
 
-void run_puts_using_joins(bool use_offset_puts=true) {
+enum put_pattern {
+    OFFSET_PUTS,
+    PUTS,
+    OFFSET_PUTS_WITH_HEAD_START
+};
+
+void run_puts_using_joins(put_pattern pattern=OFFSET_PUTS) {
     std::atomic<int> active_messages{0};
 #if USE_TRACE > 0
-    const char *json_name = use_offset_puts ? "offset_puts_joins.json" : "puts_joins.json";
+    const char *json_name = pattern == OFFSET_PUTS ? "offset_puts_joins.json"
+               : pattern == OFFSET_PUTS_WITH_HEAD_START ? "offset_puts_with_head_start_joins.json" : "puts_joins.json";
     TraceCollector tc(json_name, /*pid=*/200, /*category=*/"join_puts");
     tc.add_thread_name(1, "consumer_of_a");
     tc.add_thread_name(2, "consumer_of_b");
     tc.add_thread_name(3, "consumer_of_a_and_b");
-    std::ofstream csv_file(use_offset_puts ? "offset_puts_joins.csv" : "puts_joins.csv");
+    std::ofstream csv_file(pattern == OFFSET_PUTS ? "offset_puts_joins.csv"
+               : pattern == OFFSET_PUTS_WITH_HEAD_START ? "offset_puts_with_head_start_joins.csv" : "puts_joins.csv");
 #endif
 
     // The time for the single consumers is long_duration
@@ -143,7 +152,15 @@ void run_puts_using_joins(bool use_offset_puts=true) {
 #endif
 
     tbb::tick_count start_time = tbb::tick_count::now();
-    if (use_offset_puts) {
+    if (pattern == OFFSET_PUTS || pattern == OFFSET_PUTS_WITH_HEAD_START) {
+        if (pattern == OFFSET_PUTS_WITH_HEAD_START) {
+            for (int i = 0; i < g_head_start; ++i) {
+                active_messages.fetch_add(1);
+                tbb::flow::input_port<0>(consumer_of_a_and_b).try_put(/*head start*/ -1 - i);
+            }
+            g.wait_for_all();
+            start_time = tbb::tick_count::now();
+        }
 
         for (int i = 0; i < g_num_inputs; ++i) {
             // the gap on the return cycle for each is long_duration + short_duration
@@ -186,15 +203,17 @@ void run_puts_using_joins(bool use_offset_puts=true) {
 #endif
 }
 
-void run_puts_using_limited_resources(bool use_offset_puts=true) {
+void run_puts_using_limited_resources(put_pattern pattern=OFFSET_PUTS) {
     std::atomic<int> active_messages{0};
 #if USE_TRACE > 0
-    const char *json_name = use_offset_puts ? "offset_puts_limited.json" : "puts_limited.json";
+    const char *json_name = pattern == OFFSET_PUTS ? "offset_puts_limited.json"
+               : pattern == OFFSET_PUTS_WITH_HEAD_START ? "offset_puts_with_head_start_limited.json" : "puts_limited.json";
     TraceCollector tc(json_name, /*pid=*/100, /*category=*/"limited_puts");
     tc.add_thread_name(1, "consumer_of_a");
     tc.add_thread_name(2, "consumer_of_b");
     tc.add_thread_name(3, "consumer_of_a_and_b");
-    std::ofstream csv_file(use_offset_puts ? "offset_puts_limited.csv" : "puts_limited.csv");
+    std::ofstream csv_file(pattern == OFFSET_PUTS ? "offset_puts_limited.csv"
+               : pattern == OFFSET_PUTS_WITH_HEAD_START ? "offset_puts_with_head_start_limited.csv" : "puts_limited.csv");
 #endif
 
     // The time for the single consumers is long_duration
@@ -257,7 +276,16 @@ void run_puts_using_limited_resources(bool use_offset_puts=true) {
     csv_file << "offset puts iteration, active messages" << std::endl;
 #endif
     tbb::tick_count start_time = tbb::tick_count::now();
-    if (use_offset_puts) {
+    if (pattern == OFFSET_PUTS || pattern == OFFSET_PUTS_WITH_HEAD_START) {
+        if (pattern == OFFSET_PUTS_WITH_HEAD_START) {
+            for (int i = 0; i < g_head_start; ++i) {
+                active_messages.fetch_add(1);
+                consumer_of_a_and_b.try_put(/*head start*/ -1 - i);
+            }
+            g.wait_for_all();
+            start_time = tbb::tick_count::now();
+        }
+
         for (int i = 0; i < g_num_inputs; ++i) {
 #if USE_TRACE > 0
             csv_file << i << ", " << active_messages.load() << std::endl;
@@ -269,7 +297,7 @@ void run_puts_using_limited_resources(bool use_offset_puts=true) {
             active_messages.fetch_add(1);
             consumer_of_b.try_put(i);
             busy_wait_us(long_duration/2);
-            
+
             active_messages.fetch_add(1);
             consumer_of_a_and_b.try_put(i);
             busy_wait_us(short_duration);
@@ -298,10 +326,12 @@ void run_puts_using_limited_resources(bool use_offset_puts=true) {
 }
 
 int main() {
-    run_puts_using_joins(false);
-    run_puts_using_joins(true);
-    run_puts_using_limited_resources(false);
-    run_puts_using_limited_resources(true);
+    run_puts_using_joins(PUTS);
+    run_puts_using_joins(OFFSET_PUTS);
+    run_puts_using_joins(OFFSET_PUTS_WITH_HEAD_START);
+    run_puts_using_limited_resources(PUTS);
+    run_puts_using_limited_resources(OFFSET_PUTS);
+    run_puts_using_limited_resources(OFFSET_PUTS_WITH_HEAD_START);
     return 0;
 }
 
