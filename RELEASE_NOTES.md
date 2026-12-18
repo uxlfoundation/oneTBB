@@ -17,7 +17,7 @@
 # oneTBB 2023.3 Release Notes
 
 ## :rocket: Preview Features
-- Preview features ``resource_limited_node`` and ``resource_limiter` now support node priorities.
+- Preview features ``resource_limited_node`` and ``resource_limiter`` now support node priorities.
 
 ## :tada: New Features
 - task bypass in ``task_group`` is now a fully supported feature.
@@ -25,13 +25,13 @@
 
 ## :hammer: Issues Fixed
 - Fixed a crash in the memory allocator that could occur when returning empty slab blocks during thread or process shutdown.
-- Fixed the signature of concurrent_hash_map::find() with const_accessor.
+- Fixed the signature of ``concurrent_hash_map::find()`` with const_accessor.
 - Fixed a leak of the interleaved memory during deallocation under Windows*.
-- Fixed a leak in the concurrent_hash_map move assignment operator.
-- Fixed overflow in concurrent_vector::grow_to_at_least().
-- Use the correct value of tbb::global_control::thread_stack_size when multiple values are set.
+- Fixed a leak in the ``concurrent_hash_map`` move assignment operator.
+- Fixed overflow in ``concurrent_vector::grow_to_at_least()``.
+- Use the correct value of ``tbb::global_control::thread_stack_size`` when multiple values are set.
 - Fixed a crash during a process shutdown caused by an incorrect plugin initialization order.
-- Fixed a race condition in concurrent_vector::at().
+- Fixed a race condition in ``concurrent_vector::at()``.
 - Fixed exception handling support in the Flow Graph destructor.
 - Enabled Windows* 26H1 support for tbbmalloc_proxy.
 - Fixed polymorphic memory resource feature detection in libc++.
@@ -39,7 +39,7 @@
 - Fixed a build when using Android* NDK.
 
 ## :octocat: Open-Source Contributions Integrated
-- Fixed linking of ``tbbmalloc`` for pure C consumers when libstdc++ assertions are enabled (for example, via ``_GLIBCXX_ASSERTIONS`` or GCC ``-fhardened``). Contributed by Dustin Kirkland (https://github.com/uxlfoundation/oneTBB/pull/2239).
+- Fixed linking of tbbmalloc for pure C consumers when libstdc++ assertions are enabled (for example, via _GLIBCXX_ASSERTIONS macro or -fhardened flag). Contributed by Dustin Kirkland (https://github.com/uxlfoundation/oneTBB/pull/2239).
 - Updated Python* discovery for newer CMake versions, fixing configuration warnings. Contributed by Jayanth C (https://github.com/uxlfoundation/oneTBB/pull/2226).
 - Fixed a deadlock in oneTBB synchronization primitives on AArch64* systems. Contributed by Sergei Aleksandrovich (https://github.com/uxlfoundation/oneTBB/pull/2136).
 - Fixed UndefinedBehaviorSanitizer build when using Clang*. Contributed by sergeyn (https://github.com/uxlfoundation/oneTBB/pull/2151).
