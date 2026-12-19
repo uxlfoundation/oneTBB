@@ -24,8 +24,14 @@
 #include "tbb/parallel_sort.h"
 #include "tbb/concurrent_vector.h"
 #include "tbb/global_control.h"
+#include "tbb/parallel_for.h"
+#include "tbb/blocked_range.h"
+#include "tbb/task_group.h"
 
 #include <math.h>
+#include <algorithm>
+#include <atomic>
+#include <numeric>
 #include <vector>
 #include <functional>
 #include <string>
@@ -430,6 +436,38 @@ TEST_CASE("Test rvalue container with stateful comparator") {
 
     // The comparator should be called at least (size - 1) times to check that the array is sorted
     REQUIRE_MESSAGE(count >= array_size - 1, "Incorrect comparator calls count");
+}
+
+//! Test that parallel_sort stops when the calling context is cancelled during the presorted check
+//! \brief \ref regression
+TEST_CASE("parallel_sort respects cancellation of the calling context") {
+    // Sorted except for the last two elements, so that only the check for presorted input,
+    // not the first few comparisons, finds that the range has to be sorted
+    std::vector<std::size_t> test_vector(array_size);
+    std::iota(test_vector.begin(), test_vector.end(), std::size_t(0));
+    std::swap(test_vector[array_size - 1], test_vector[array_size - 2]);
+
+    std::vector<std::size_t> uncancelled_vector = test_vector;
+    tbb::parallel_sort(uncancelled_vector.begin(), uncancelled_vector.end());
+    REQUIRE_MESSAGE(std::is_sorted(uncancelled_vector.begin(), uncancelled_vector.end()), "Testing data not sorted");
+
+    tbb::task_group_context context;
+    std::atomic<std::size_t> count{0};
+    auto cancelling_compare = [&context, &count](std::size_t lhs, std::size_t rhs) {
+        // Cancel the calling context at the first comparison
+        if (count++ == 0) {
+            context.cancel_group_execution();
+        }
+        return lhs < rhs;
+    };
+
+    tbb::parallel_for(tbb::blocked_range<int>(0, 1), [&](const tbb::blocked_range<int>&) {
+        tbb::parallel_sort(test_vector.begin(), test_vector.end(), cancelling_compare);
+    }, context);
+
+    REQUIRE(context.is_group_execution_cancelled());
+    REQUIRE_MESSAGE(!std::is_sorted(test_vector.begin(), test_vector.end()),
+                    "parallel_sort should not sort the range after the calling context was cancelled");
 }
 
 //! Testing workers going to sleep
