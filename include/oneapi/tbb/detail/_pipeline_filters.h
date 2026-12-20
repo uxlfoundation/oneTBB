@@ -364,7 +364,7 @@ public:
     //! Decrement reference count and delete if it becomes zero.
     void remove_ref() {
         __TBB_ASSERT(ref_count>0,"ref_count underflow");
-        if( ref_count.fetch_sub(1, std::memory_order_relaxed) == 1 ) {
+        if( ref_count.fetch_sub(1, std::memory_order_acq_rel) == 1 ) {
             this->~filter_node();
             r1::deallocate_memory(this);
         }
