@@ -89,8 +89,10 @@ public:
     void unrefer() {
         __TCM_ASSERT(m_refcount.load(std::memory_order_relaxed) > 0,
                      "TLS key has been destroyed already.");
-        if (1 == m_refcount.fetch_sub(1, std::memory_order_relaxed))
+        if (1 == m_refcount.fetch_sub(1, std::memory_order_release)) {
+            std::atomic_thread_fence(std::memory_order_acquire);
             delete this;
+        }
     }
 private:
     tls_key_t m_key;
