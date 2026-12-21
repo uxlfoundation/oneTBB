@@ -198,7 +198,7 @@ void start_reduce<Range, Body, Partitioner>::finalize(const execution_data& ed) 
         my_parent = next_parent;
     }
 
-    fold_tree<tree_node_type>(my_parent, ed, [=] { this->~start_reduce(); });
+    fold_tree<tree_node_type>(my_parent, ed, [this] { this->~start_reduce(); });
 
     auto allocator = my_allocator;
     allocator.deallocate(this, ed);
@@ -351,7 +351,7 @@ void start_deterministic_reduce<Range, Body, Partitioner>::finalize(const execut
     // Unwind the tree decrementing the parent`s reference count
     // fold_tree may throw exception from the user's join
     fold_tree<tree_node_type>(my_parent, ed,
-        [=] {
+        [this] {
             this->~start_deterministic_reduce();
         });
 
