@@ -113,6 +113,12 @@
     #define __TBB_W(name) name
 #endif
 
+#ifdef __has_feature
+    #define __TBB_BUILD_COMPILER_HAS_FEATURE(x) __has_feature(x)
+#else
+    #define __TBB_BUILD_COMPILER_HAS_FEATURE(x) 0
+#endif
+
 /** User controlled TBB features & modes **/
 
 #ifndef TBB_USE_DEBUG
@@ -221,13 +227,13 @@
     #define __TBB_USE_OPTIONAL_RTTI (__GXX_RTTI || __RTTI || __INTEL_RTTI__)
 #endif
 
-/** Address sanitizer detection **/
-#ifdef __SANITIZE_ADDRESS__
-    #define __TBB_USE_ADDRESS_SANITIZER 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
+/** Sanitizers detection **/
+#if __SANITIZE_ADDRESS__ || __TBB_BUILD_COMPILER_HAS_FEATURE(address_sanitizer)
     #define __TBB_USE_ADDRESS_SANITIZER 1
 #endif
+
+#if __SANITIZE_THREAD__ || __TBB_BUILD_COMPILER_HAS_FEATURE(thread_sanitizer)
+    #define __TBB_USE_THREAD_SANITIZER 1
 #endif
 
 /** Library features presence macros **/
@@ -453,12 +459,16 @@
     #endif
 #endif
 
-#if __SANITIZE_THREAD__
-    #define __TBB_USE_THREAD_SANITIZER 1
-#elif defined(__has_feature)
-#if __has_feature(thread_sanitizer)
-    #define __TBB_USE_THREAD_SANITIZER 1
+#if __TBB_USE_ADDRESS_SANITIZER
+    #define __TBB_NO_SANITIZE_ADDRESS __attribute__((no_sanitize_address))
+#else
+    #define __TBB_NO_SANITIZE_ADDRESS
 #endif
+
+#if __TBB_USE_THREAD_SANITIZER
+    #define __TBB_NO_SANITIZE_THREAD __attribute__((no_sanitize_thread))
+#else
+    #define __TBB_NO_SANITIZE_THREAD
 #endif
 
 #ifndef __TBB_USE_SANITIZERS
