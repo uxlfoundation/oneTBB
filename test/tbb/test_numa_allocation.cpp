@@ -41,6 +41,7 @@ size_t DefaultSystemPageSize() {
 #endif
 }
 
+//! \brief \ref requirement
 TEST_CASE("default system page size") {
     REQUIRE_MESSAGE(DefaultSystemPageSize() == tbb::info::default_page_size(),
         "Default system page size does not match tbb::info::default_page_size()");
