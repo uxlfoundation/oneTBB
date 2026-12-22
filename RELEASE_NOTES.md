@@ -26,7 +26,7 @@
 ## :hammer: Issues Fixed
 - Fixed a crash in the memory allocator that could occur when returning empty slab blocks during thread or process shutdown.
 - Fixed a memory leak in ``deallocate_interleaved`` under Windows*.
-- Use the correct value of ``tbb::global_control::thread_stack_size`` when multiple values are set.
+- Fixed incorrect handling of ``tbb::global_control::thread_stack_size`` when multiple values are set.
 - Fixed a crash during a process shutdown caused by an incorrect plugin initialization order.
 - Fixed a race condition in ``concurrent_vector::at()``.
 - Fixed exception handling support in the Flow Graph destructor.
@@ -47,6 +47,7 @@
 - Fixed overflow in ``concurrent_vector::grow_to_at_least()``. Contributed by Isha Jain (https://github.com/uxlfoundation/oneTBB/pull/2256).
 
 ## :rotating_light: Known Limitations
+- The ``TBB_HAS_FLOW_GRAPH_RESOURCE_LIMITING`` feature-test macro is defined as ``202608`` instead of the documented value ``202610``. The ``resource_limited_node`` priority feature is available despite the incorrect macro value.
 - The ``oneapi::tbb::info`` namespace interfaces might unexpectedly change the process affinity mask on Windows* OS systems (see https://github.com/open-mpi/hwloc/issues/366 for details) when using hwloc version lower than 2.5.
 - Using a hwloc version other than 1.11, 2.0, or 2.5 may cause an undefined behavior on Windows OS. See https://github.com/open-mpi/hwloc/issues/477 for details.
 - The NUMA topology may be detected incorrectly on Windows* OS machines where the number of NUMA node threads exceeds the size of 1 processor group.
