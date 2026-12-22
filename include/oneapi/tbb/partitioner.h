@@ -158,19 +158,20 @@ struct tree_node : public node {
 };
 
 // Context used to check cancellation state during reduction join process
-template<typename TreeNodeType>
-void fold_tree(node* n, const execution_data& ed) {
+template<typename TreeNodeType, typename OnCompletion>
+void fold_tree(node*& n, const execution_data& ed, OnCompletion on_completion) {
     for (;;) {
         __TBB_ASSERT(n, nullptr);
         __TBB_ASSERT(n->m_ref_count.load(std::memory_order_relaxed) > 0, "The refcount must be positive.");
         call_itt_task_notify(releasing, n);
         if (--n->m_ref_count > 0) {
+            on_completion();
             return;
         }
         node* parent = n->my_parent;
         if (!parent) {
             break;
-        };
+        }
 
         call_itt_task_notify(acquired, n);
         TreeNodeType* self = static_cast<TreeNodeType*>(n);
@@ -178,8 +179,15 @@ void fold_tree(node* n, const execution_data& ed) {
         self->m_allocator.delete_object(self, ed);
         n = parent;
     }
-    // Finish parallel for execution when the root (last node) is reached
+    
+    on_completion();
     static_cast<wait_node*>(n)->m_wait.release();
+
+}
+
+template<typename TreeNodeType>
+void fold_tree(node*& n, const execution_data& ed) {
+    fold_tree<TreeNodeType>(n, ed, [] {});
 }
 
 //! Depth is a relative depth of recursive division inside a range pool. Relative depth allows
