@@ -118,7 +118,7 @@ inline table_t get_user_presentation(const std::vector<permits_info const*>& dat
         row.emplace_back(to_string(req.cpu_constraints));
         row.emplace_back(std::to_string(req.constraints_size));
         row.emplace_back(to_string(req.priority));
-        row.emplace_back(::to_string(info.callback_arg));
+        row.emplace_back(to_string(info.callback_arg));
 
         result[i] = std::move(row);
     }
