@@ -50,8 +50,8 @@ tbb::flow::join_node<std::tuple<msg_t, msg_t>, tbb::flow::key_matching<int>> j{g
 ```
 
 Before the feature can move to fully supported, the exit criteria of the experimental RFC call for
-modernizing the approach: Is an optional `key()` member function and ADL of `key_from_message`
-still the best approach for simplification? Consider alternatives.
+modernizing the approach: "Is an optional `key()` member function and ADL of `key_from_message`
+still the best approach for simplification? Consider alternatives."
 
 This RFC evaluates the alternatives and proposes the following:
 
