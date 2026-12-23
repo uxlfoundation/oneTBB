@@ -428,9 +428,11 @@ private:
 template<typename DerivedType>
 inline void graph_task::destruct_and_deallocate(const d1::execution_data& ed) {
     auto allocator = my_allocator;
+    // Downcast while the object is still alive: after the destructor, the static_cast is undefined behavior.
+    DerivedType* derived = static_cast<DerivedType*>(this);
     // TODO: investigate if direct call of derived destructor gives any benefits.
     this->~graph_task();
-    allocator.deallocate(static_cast<DerivedType*>(this), ed);
+    allocator.deallocate(derived, ed);
 }
 
 template<typename DerivedType>

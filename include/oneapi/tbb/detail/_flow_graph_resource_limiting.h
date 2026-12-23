@@ -951,9 +951,10 @@ private:
 
     node_priority_t priority() const { return base_type::my_priority; }
 
+    // Static: the constructor calls it to initialize the base class, before any member function may be called.
     template <typename Body, typename... ResourceProviders>
-    bool is_body_noexcept(Body& body, std::tuple<ResourceProviders&...>) {
-        return noexcept(tbb::detail::invoke(body, std::declval<input_type>(), m_output_ports,
+    static bool is_body_noexcept(Body& body, std::tuple<ResourceProviders&...>) {
+        return noexcept(tbb::detail::invoke(body, std::declval<input_type>(), std::declval<output_ports_type&>(),
                                             std::declval<typename ResourceProviders::resource_handle_type&>()...));
     }
 
