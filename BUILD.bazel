@@ -47,20 +47,51 @@ package_metadata(
     visibility = ["//visibility:public"],
 )
 
+# The targets below follow the static configuration of the CMake build (BUILD_SHARED_LIBS=OFF). See
+# src/*/CMakeLists.txt and cmake/compilers/*.cmake. Flags that only affect warnings are left out.
+
 config_setting(
-    name = "macos_x86_64",
+    name = "dbg",
+    values = {"compilation_mode": "dbg"},
+)
+
+config_setting(
+    name = "gcc_opt",
+    flag_values = {"@rules_cc//cc/compiler:compiler": "gcc"},
+    values = {"compilation_mode": "opt"},
+)
+
+config_setting(
+    name = "clang_opt",
+    flag_values = {"@rules_cc//cc/compiler:compiler": "clang"},
+    values = {"compilation_mode": "opt"},
+)
+
+config_setting(
+    name = "clang_macos",
+    constraint_values = ["@platforms//os:osx"],
+    flag_values = {"@rules_cc//cc/compiler:compiler": "clang"},
+)
+
+config_setting(
+    name = "clang_macos_opt",
+    constraint_values = ["@platforms//os:osx"],
+    flag_values = {"@rules_cc//cc/compiler:compiler": "clang"},
+    values = {"compilation_mode": "opt"},
+)
+
+config_setting(
+    name = "linux_x86_64",
     constraint_values = [
-        "@platforms//os:osx",
         "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
     ],
 )
 
 config_setting(
-    name = "macos_arm64",
-    constraint_values = [
-        "@platforms//os:osx",
-        "@platforms//cpu:arm64",
-    ],
+    name = "x86_64_gcc",
+    constraint_values = ["@platforms//cpu:x86_64"],
+    flag_values = {"@rules_cc//cc/compiler:compiler": "gcc"},
 )
 
 config_setting(
@@ -68,6 +99,126 @@ config_setting(
     constraint_values = ["@platforms//cpu:x86_64"],
     flag_values = {"@rules_cc//cc/compiler:compiler": "msvc-cl"},
 )
+
+MSVC_COMMON_COPTS = [
+    "/volatile:iso",
+    "/EHsc",
+]
+
+# TBB_COMMON_COMPILE_FLAGS: libraries and tests
+TBB_COMMON_COPTS = select({
+    # MSVC needs no flags for these intrinsics.
+    ":x86_64_msvc": [],
+    "@platforms//cpu:x86_64": [
+        "-mrtm",
+        "-mwaitpkg",
+    ],
+    "//conditions:default": [],
+}) + select({
+    ":clang_macos": [],
+    "@rules_cc//cc/compiler:clang": ["-fstack-protector-strong"],
+    "@rules_cc//cc/compiler:clang-cl": MSVC_COMMON_COPTS,
+    "@rules_cc//cc/compiler:gcc": [
+        "-fno-delete-null-pointer-checks",
+        "-fno-strict-overflow",
+        "-fstack-clash-protection",
+        "-fstack-protector-strong",
+        "-fwrapv",
+    ],
+    "@rules_cc//cc/compiler:msvc-cl": MSVC_COMMON_COPTS,
+    "//conditions:default": [],
+}) + select({
+    # _FORTIFY_SOURCE needs optimization. Undefine the value of the toolchain first.
+    ":clang_macos_opt": [],
+    ":clang_opt": [
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=2",
+    ],
+    ":gcc_opt": [
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=2",
+    ],
+    "//conditions:default": [],
+})
+
+TBB_COMMON_LOCAL_DEFINES = select({
+    # For the correct layout of the structures in ucontext.h
+    "@platforms//os:osx": ["_XOPEN_SOURCE"],
+    "//conditions:default": [],
+}) + select({
+    # CMake asks the assembler for its version. WAITPKG is only used if it is at least 2.32, which every
+    # toolchain with GCC 11 (required for -mwaitpkg) is expected to provide.
+    ":x86_64_gcc": ["__TBB_GNU_ASM_VERSION=2032"],
+    "//conditions:default": [],
+})
+
+MSVC_LIB_COPTS = [
+    "/GS",
+    "/Gy",
+    "/sdl",
+]
+
+UNIX_LIB_COPTS = [
+    "-fvisibility=hidden",
+    "-fvisibility-inlines-hidden",
+]
+
+# TBB_LIB_COMPILE_FLAGS, TBB_DSE_FLAG and the visibility presets: libraries only
+TBB_LIB_COPTS = TBB_COMMON_COPTS + select({
+    "@rules_cc//cc/compiler:clang": UNIX_LIB_COPTS,
+    "@rules_cc//cc/compiler:clang-cl": MSVC_LIB_COPTS,
+    "@rules_cc//cc/compiler:gcc": UNIX_LIB_COPTS + ["-flifetime-dse=1"],
+    "@rules_cc//cc/compiler:msvc-cl": MSVC_LIB_COPTS,
+    "//conditions:default": [],
+}) + select({
+    ":linux_x86_64": [
+        "-fcf-protection=full",
+        "-fstack-clash-protection",
+    ],
+    "//conditions:default": [],
+})
+
+TBB_LIB_LOCAL_DEFINES = TBB_COMMON_LOCAL_DEFINES + select({
+    "@platforms//os:windows": ["_CRT_SECURE_NO_WARNINGS"],
+    "//conditions:default": [],
+})
+
+STATIC_LOCAL_DEFINES = [
+    "__TBB_DYNAMIC_LOAD_ENABLED=0",
+    "__TBB_SOURCE_DIRECTLY_INCLUDED=1",
+]
+
+ITT_LOCAL_DEFINES = select({
+    "@platforms//cpu:x86_64": ["__TBB_USE_ITT_NOTIFY"],
+    "//conditions:default": [],
+})
+
+TBB_PUBLIC_DEFINES = select({
+    ":dbg": ["TBB_USE_DEBUG"],
+    "//conditions:default": [],
+}) + select({
+    # Otherwise the headers ask the linker for tbb12.lib, the import library of the DLL.
+    "@platforms//os:windows": [
+        "__TBB_NO_IMPLICIT_LINKAGE=1",
+        "__TBBMALLOC_NO_IMPLICIT_LINKAGE=1",
+    ],
+    "//conditions:default": [],
+})
+
+# Threads::Threads and CMAKE_DL_LIBS
+TBB_LINKOPTS = select({
+    "@platforms//os:linux": [
+        "-ldl",
+        "-pthread",
+    ],
+    "@platforms//os:osx": [],
+    "@platforms//os:windows": [],
+    "//conditions:default": ["-pthread"],
+})
+
+ITT_HDRS = glob(["src/tbb/tools_api/**/*.h"])
+
+ITT_TEXTUAL_HDRS = ["src/tbb/tools_api/ittnotify_static.c"]
 
 cc_library(
     name = "tbb",
@@ -105,51 +256,24 @@ cc_library(
         "src/tbb/thread_request_serializer.cpp",
         "src/tbb/threading_control.cpp",
         "src/tbb/version.cpp",
-    ] + glob(["src/tbb/*.h"]) + select({
-        "@platforms//cpu:x86_64": glob(["src/tbb/tools_api/**/*.h"]),
-        "//conditions:default": [],
-    }),
+    ] + glob(["src/tbb/*.h"]) + ITT_HDRS,
     hdrs = glob([
         "include/tbb/*.h",
         "include/oneapi/*.h",
         "include/oneapi/tbb/*.h",
         "include/oneapi/tbb/detail/*.h",
     ]),
-    # MSVC has no -mwaitpkg. :x86_64_msvc is more specific than cpu:x86_64, which keeps the select unambiguous.
-    copts = select({
-        ":x86_64_msvc": [],
-        "@platforms//cpu:x86_64": ["-mwaitpkg"],
-        "//conditions:default": [],
-    }),
-    defines = [
-        "__TBB_DYNAMIC_LOAD_ENABLED=0",
-        "__TBB_SOURCE_DIRECTLY_INCLUDED=1",
-        "__TBB_SKIP_DEPENDENCY_SIGNATURE_VERIFICATION=1",
-        "__TBB_BUILD",
-    ] + select({
-        "@platforms//os:osx": ["_XOPEN_SOURCE"],
-        "//conditions:default": [],
-    }),
+    copts = TBB_LIB_COPTS,
+    defines = TBB_PUBLIC_DEFINES,
     includes = [
         "include",
     ],
-    # glibc before 2.34 keeps the pthread and dl symbols in separate libraries.
-    linkopts = select({
-        "@platforms//os:windows": [],
-        "@platforms//os:linux": [
-            "-ldl",
-            "-pthread",
-        ],
-        "//conditions:default": ["-pthread"],
-    }),
-    local_defines = select({
-        "@platforms//cpu:x86_64": ["__TBB_USE_ITT_NOTIFY"],
-        "//conditions:default": [],
-    }),
-    textual_hdrs = select({
-        "@platforms//cpu:x86_64": ["src/tbb/tools_api/ittnotify_static.c"],
-        "//conditions:default": [],
-    }),
+    linkopts = TBB_LINKOPTS,
+    local_defines = TBB_LIB_LOCAL_DEFINES + STATIC_LOCAL_DEFINES + ITT_LOCAL_DEFINES + [
+        "__TBB_BUILD",
+        "__TBB_SKIP_DEPENDENCY_SIGNATURE_VERIFICATION=1",
+    ],
+    textual_hdrs = ITT_TEXTUAL_HDRS,
     visibility = ["//visibility:public"],
 )
 
@@ -160,7 +284,8 @@ cc_library(
             "src/tbbmalloc/*.h",
             "src/tbb/*.h",
             "src/tbbmalloc_proxy/*.h",
-        ]) + [
+        ]) + ITT_HDRS + [
+            "src/tbb/itt_notify.cpp",
             "src/tbbmalloc/backend.cpp",
             "src/tbbmalloc/backref.cpp",
             "src/tbbmalloc/frontend.cpp",
@@ -172,21 +297,38 @@ cc_library(
         "include/oneapi/tbb/detail/*.h",
         "include/oneapi/tbb/*.h",
     ]),
+    copts = TBB_LIB_COPTS + select({
+        "@rules_cc//cc/compiler:clang-cl": [],
+        "@rules_cc//cc/compiler:msvc-cl": [],
+        "//conditions:default": [
+            "-fno-exceptions",
+            "-fno-rtti",
+            "-Wp,-U_GLIBCXX_ASSERTIONS",
+        ],
+    }),
+    defines = TBB_PUBLIC_DEFINES,
     includes = [
         "include",
     ],
-    local_defines = [
+    linkopts = TBB_LINKOPTS,
+    local_defines = TBB_LIB_LOCAL_DEFINES + STATIC_LOCAL_DEFINES + ITT_LOCAL_DEFINES + [
+        "_GLIBCXX_NO_ASSERTIONS",
         "__TBBMALLOC_BUILD",
     ],
+    textual_hdrs = ITT_TEXTUAL_HDRS,
     visibility = ["//visibility:public"],
 )
 
+# CMake builds this library only as a shared library.
 cc_library(
     name = "tbbmalloc_proxy",
     srcs = [
         "src/tbbmalloc_proxy/function_replacement.cpp",
         "src/tbbmalloc_proxy/proxy.cpp",
     ],
+    copts = TBB_LIB_COPTS,
+    linkopts = TBB_LINKOPTS,
+    local_defines = TBB_LIB_LOCAL_DEFINES + ["__TBBMALLOCPROXY_BUILD"],
     visibility = ["//visibility:public"],
     deps = [
         ":tbbmalloc",
@@ -201,7 +343,9 @@ cc_test(
     ] + glob([
         "test/common/*.h",
     ]),
+    copts = TBB_COMMON_COPTS,
     includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbb",
     ],
@@ -214,7 +358,9 @@ cc_test(
     ] + glob([
         "test/common/*.h",
     ]),
+    copts = TBB_COMMON_COPTS,
     includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbb",
     ],
@@ -228,7 +374,9 @@ cc_test(
     ] + glob([
         "test/common/*.h",
     ]),
+    copts = TBB_COMMON_COPTS,
     includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbb",
     ],
@@ -241,7 +389,9 @@ cc_test(
     ] + glob([
         "test/common/*.h",
     ]),
+    copts = TBB_COMMON_COPTS,
     includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbb",
     ],
@@ -255,10 +405,12 @@ cc_test(
     ] + glob([
         "test/common/*.h",
     ]),
+    copts = TBB_COMMON_COPTS,
     includes = [
         "test",
         "test/tbb",
     ],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbb",
     ],
@@ -271,11 +423,26 @@ cc_test(
     ] + glob([
         "test/common/*.h",
     ]),
+    copts = TBB_COMMON_COPTS,
     includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbb",
     ],
 )
+
+#cc_test(
+#    name = "conformance_parallel_sort",
+#    srcs = [
+#        "test/conformance/conformance_parallel_sort.cpp",
+#    ] + glob([
+#        "test/common/*.h",
+#    ]),
+#    includes = ["test"],
+#    deps = [
+#        ":tbb",
+#    ],
+#)
 
 cc_test(
     name = "conformance_task_group",
@@ -284,9 +451,41 @@ cc_test(
     ] + glob([
         "test/common/*.h",
     ]),
+    copts = TBB_COMMON_COPTS,
     includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbb",
+    ],
+)
+
+cc_test(
+    name = "test_malloc_pools",
+    srcs = [
+        "test/tbbmalloc/test_malloc_pools.cpp",
+    ] + glob([
+        "test/common/*.h",
+    ]),
+    copts = TBB_COMMON_COPTS,
+    includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
+    deps = [
+        ":tbbmalloc",
+    ],
+)
+
+cc_test(
+    name = "test_scalable_allocator",
+    srcs = [
+        "test/tbbmalloc/test_scalable_allocator.cpp",
+    ] + glob([
+        "test/common/*.h",
+    ]),
+    copts = TBB_COMMON_COPTS,
+    includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
+    deps = [
+        ":tbbmalloc",
     ],
 )
 

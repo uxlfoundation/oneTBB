@@ -94,10 +94,12 @@ bazel_dep(name = "onetbb", version = "2023.2.0")
 
 Run ```bazel build //...``` in the oneTBB root directory.
 
+The Bazel targets follow the static configuration of the CMake build (`BUILD_SHARED_LIBS=OFF`).
+
 ## Compiler support
 
-The Bazel build uses the compiler flag `-mwaitpkg` in non-Windows* builds.
-This flag is supported by the GNU* Compiler Collection (GCC) version 9.3, Clang* 12, and newer versions of those tools.
+On x86_64, the Bazel build uses the compiler flags `-mrtm` and `-mwaitpkg`, except with Microsoft Visual C++*.
+The `-mwaitpkg` flag is supported by the GNU* Compiler Collection (GCC) version 9.3, Clang* 12, and newer versions of those tools.
 
 
 ---
