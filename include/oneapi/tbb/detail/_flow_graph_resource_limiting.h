@@ -800,7 +800,15 @@ public:
     // acquired them was cancelled. The task is cancelled instead of executed, so it holds no
     // handles at this point, but the providers may still be tracking requests for this id.
     // Those have to be withdrawn, or they count against the notification limit forever.
+    // The scheduler also calls cancel() on a task whose execute() threw. If the body threw, the
+    // request was already removed while the exception unwound, so there is nothing to drop.
     void cancel_request(request_id id) {
+        {
+            tbb::spin_mutex::scoped_lock lock(m_mutex);
+            if (m_requests.find(id) == m_requests.end()) {
+                return;
+            }
+        }
         withdraw_resources_helper<0, sizeof...(ResourceProviders)>::run(m_consumers, id);
         remove_request(id);
     }

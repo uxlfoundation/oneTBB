@@ -46,7 +46,7 @@ available as a :ref:`separate table<feature_test_macros_changelog>`.
           -    Header(s)
         * -    :ref:`Resource Limiting in the Flow Graph<fg_resource_limiting>`
           -    ``TBB_HAS_FLOW_GRAPH_RESOURCE_LIMITING``
-          -    ``202608``
+          -    ``202610``
           -    ``<oneapi/tbb/flow_graph.h>``
         * -    :ref:`parallel_phase<parallel_phase_for_task_arena>`
           -    ``TBB_HAS_PARALLEL_PHASE``
@@ -75,6 +75,14 @@ available as a :ref:`separate table<feature_test_macros_changelog>`.
           -    ``TBB_HAS_CUSTOM_ASSERTION_HANDLER``
           -    ``202608``
           -    ``<oneapi/tbb/global_control.h>``
+        * -    :ref:`task_group Class<task_group_cls>`
+          -    ``TBB_HAS_TASK_GROUP``
+          -    ``202610``
+          -    ``<oneapi/tbb/task_group.h>``
+        * -    :doc:`Task Bypass support in task_group <named_requirements/task_scheduler/task_group_task_body>`
+          -    ``TBB_HAS_TASK_GROUP_BYPASS``
+          -    ``202610``
+          -    ``<oneapi/tbb/task_group.h>``
 
 Example
 -------

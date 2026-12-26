@@ -27,6 +27,11 @@ each feature are listed from the oldest to the most recent.
     |                                                                                    |                                             |            | constructors to support a number of          |
     |                                                                                    |                                             |            | resource handles that is known only at       |
     |                                                                                    |                                             |            | runtime.                                     |
+    |                                                                                    |                                             +------------+----------------------------------------------+
+    |                                                                                    |                                             | ``202610`` | Added node-priority support to               |
+    |                                                                                    |                                             |            | ``resource_limited_node`` and                |
+    |                                                                                    |                                             |            | priority-based arbitration in                |
+    |                                                                                    |                                             |            | ``resource_limiter``.                        |
     +------------------------------------------------------------------------------------+---------------------------------------------+------------+----------------------------------------------+
     | :ref:`parallel_phase Interface for Task Arena<parallel_phase_for_task_arena>`      | ``TBB_HAS_PARALLEL_PHASE``                  | ``202603`` | Introduced as a preview feature.             |
     |                                                                                    |                                             +------------+----------------------------------------------+
@@ -42,4 +47,9 @@ each feature are listed from the oldest to the most recent.
     +------------------------------------------------------------------------------------+---------------------------------------------+------------+----------------------------------------------+
     | :ref:`Custom Assertion Handler<custom_assertion_handler>`                          | ``TBB_HAS_CUSTOM_ASSERTION_HANDLER``        | ``202608`` | The feature moved from the ``tbb::ext``      |
     |                                                                                    |                                             |            | namespace into ``tbb``.                      |
+    +------------------------------------------------------------------------------------+---------------------------------------------+------------+----------------------------------------------+
+    | :ref:`task_group Class<task_group_cls>`                                            | ``TBB_HAS_TASK_GROUP``                      | ``202610`` | Added a feature-test macro for the           |
+    |                                                                                    |                                             |            | ``task_group`` API.                          |
+    +------------------------------------------------------------------------------------+---------------------------------------------+------------+----------------------------------------------+
+    | Task Bypass support in :ref:`task_group Class<task_group_cls>`                      | ``TBB_HAS_TASK_GROUP_BYPASS``               | ``202610`` | The feature became fully supported.          |
     +------------------------------------------------------------------------------------+---------------------------------------------+------------+----------------------------------------------+
