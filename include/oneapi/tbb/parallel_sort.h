@@ -264,13 +264,15 @@ void parallel_quick_sort( RandomAccessIterator begin, RandomAccessIterator end, 
     }
 
     // Check is input range already sorted
+    // The check cancels its own context when it finds an unsorted pair. It is not run on my_context,
+    // since resetting my_context afterwards would also drop a cancellation of the calling context
+    task_group_context pretest_context(PARALLEL_SORT);
     parallel_for(blocked_range<RandomAccessIterator>(k + 1, end),
-                 quick_sort_pretest_body<RandomAccessIterator, Compare>(comp, my_context),
+                 quick_sort_pretest_body<RandomAccessIterator, Compare>(comp, pretest_context),
                  auto_partitioner(),
-                 my_context);
+                 pretest_context);
 
-    if( my_context.is_group_execution_cancelled() ) {
-        my_context.reset();
+    if( pretest_context.is_group_execution_cancelled() ) {
         do_parallel_quick_sort(begin, end, comp, my_context);
     }
 }
