@@ -230,7 +230,13 @@ void governor::init_external_thread() {
     unsigned arena_priority_level = 1; // corresponds to tbb::task_arena::priority::normal
     std::size_t stack_size = 0;
     threading_control* thr_control = threading_control::register_public_reference();
-    arena& a = arena::create(thr_control, num_slots, num_reserved_slots, arena_priority_level);
+    arena* new_arena = nullptr;
+    try_call([&] {
+        new_arena = &arena::create(thr_control, num_slots, num_reserved_slots, arena_priority_level);
+    }).on_exception([&] {
+        threading_control::unregister_public_reference(/*blocking_terminate=*/false);
+    });
+    arena& a = *new_arena;
     // External thread always occupies the first slot
     thread_data& td = *new(cache_aligned_allocate(sizeof(thread_data))) thread_data(0, false);
     td.attach_arena(a, /*slot index*/ 0);

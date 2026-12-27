@@ -259,11 +259,22 @@ arena::arena(threading_control* control, unsigned num_slots, unsigned num_reserv
     my_priority_level = priority_level;
     my_references = ref_external; // accounts for the external thread
     my_observers.my_arena = this;
-    my_co_cache.init(4 * num_slots);
     __TBB_ASSERT ( my_max_num_workers <= my_num_slots, nullptr);
+    // If one of the allocations below fails, the task streams free their memory in the destructors,
+    // while the coroutine cache and the default context have to be freed explicitly.
+    my_fifo_task_stream.initialize(my_num_slots);
+    my_resume_task_stream.initialize(my_num_slots);
+#if __TBB_CRITICAL_TASKS
+    my_critical_task_stream.initialize(my_num_slots);
+#endif
+    my_co_cache.init(4 * num_slots);
     // Initialize the default context. It should be allocated before task_dispatch construction.
-    my_default_ctx = new (cache_aligned_allocate(sizeof(d1::task_group_context)))
-        d1::task_group_context{ d1::task_group_context::isolated, d1::task_group_context::fp_settings };
+    try_call([&] {
+        my_default_ctx = new (cache_aligned_allocate(sizeof(d1::task_group_context)))
+            d1::task_group_context{ d1::task_group_context::isolated, d1::task_group_context::fp_settings };
+    }).on_exception([&] {
+        my_co_cache.cleanup();
+    });
     // Construct slots. Mark internal synchronization elements for the tools.
     task_dispatcher* base_td_pointer = reinterpret_cast<task_dispatcher*>(my_slots + my_num_slots);
     for( unsigned i = 0; i < my_num_slots; ++i ) {
@@ -276,11 +287,6 @@ arena::arena(threading_control* control, unsigned num_slots, unsigned num_reserv
         my_slots[i].my_is_occupied.store(false, std::memory_order_relaxed);
         my_slots[i].accessed_by_owner.store(false, std::memory_order_relaxed);
     }
-    my_fifo_task_stream.initialize(my_num_slots);
-    my_resume_task_stream.initialize(my_num_slots);
-#if __TBB_CRITICAL_TASKS
-    my_critical_task_stream.initialize(my_num_slots);
-#endif
     my_mandatory_requests = 0;
 
     my_numa_id = constraints.numa_id;
@@ -302,8 +308,14 @@ arena& arena::allocate_arena(threading_control* control, unsigned num_slots, uns
     // Zero all slots to indicate that they are empty
     std::memset( storage, 0, n );
 
-    return *new( storage + num_arena_slots(num_slots, num_reserved_slots) * sizeof(mail_outbox) )
-        arena(control, num_slots, num_reserved_slots, priority_level, constraints, lp);
+    arena* a = nullptr;
+    try_call([&] {
+        a = new( storage + num_arena_slots(num_slots, num_reserved_slots) * sizeof(mail_outbox) )
+            arena(control, num_slots, num_reserved_slots, priority_level, constraints, lp);
+    }).on_exception([&] {
+        cache_aligned_deallocate(storage);
+    });
+    return *a;
 }
 
 void arena::free_arena () {
@@ -469,8 +481,14 @@ arena &arena::create(threading_control *control, unsigned num_slots,
     // Add public market reference for an external thread/task_arena (that adds an internal reference in exchange).
     arena& a = arena::allocate_arena(control, num_slots, num_reserved_slots, arena_priority_level, constraints, lp);
     __TBB_ASSERT(a.my_num_reserved_slots <= a.my_num_slots, NULL);
+    try_call([&] {
+        a.my_tc_client = control->create_client(a);
+    }).on_exception([&] {
+        a.my_references.store(0, std::memory_order_relaxed);
+        a.free_arena();
+    });
+    // From now on, the arena owns the observer
     a.my_numa_binding_observer = observer;
-    a.my_tc_client = control->create_client(a);
     // We should not publish arena until all fields are initialized
     control->publish_client(a.my_tc_client, constraints);
     return a;
@@ -602,10 +620,22 @@ void task_arena_impl::initialize(d1::task_arena_base& ta) {
     __TBB_ASSERT(ta.my_arena.load(std::memory_order_relaxed) == nullptr, "Arena already initialized");
     unsigned priority_level = arena_priority_level(ta.my_priority);
     threading_control* thr_control = threading_control::register_public_reference();
-    arena& a = arena::create(thr_control, unsigned(ta.my_max_concurrency), ta.my_num_reserved_slots,
-                             priority_level, arena_constraints, observer, ta.get_leave_policy());
+    arena* a = nullptr;
+    try_call([&] {
+        a = &arena::create(thr_control, unsigned(ta.my_max_concurrency), ta.my_num_reserved_slots,
+                           priority_level, arena_constraints, observer, ta.get_leave_policy());
+    }).on_exception([&] {
+        threading_control::unregister_public_reference(/*blocking_terminate=*/false);
+#if __TBB_CPUBIND_PRESENT
+        if (observer) {
+            observer->on_scheduler_exit(true);
+            destroy_binding_observer(observer);
+            td->my_arena_index = current_slot;
+        }
+#endif /*__TBB_CPUBIND_PRESENT*/
+    });
 
-    ta.my_arena.store(&a, std::memory_order_release);
+    ta.my_arena.store(a, std::memory_order_release);
 #if __TBB_CPUBIND_PRESENT
     // Restore the constraints and the current slot index.
     if (observer) {
