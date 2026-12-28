@@ -20,7 +20,7 @@
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
-load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_shared_library", "cc_test")
 
 package(
     default_package_metadata = [":package_metadata"],
@@ -49,6 +49,7 @@ package_metadata(
 
 # The targets below follow the static configuration of the CMake build (BUILD_SHARED_LIBS=OFF). See
 # src/*/CMakeLists.txt and cmake/compilers/*.cmake. Flags that only affect warnings are left out.
+# The *_shared targets link the same objects into shared libraries.
 
 config_setting(
     name = "dbg",
@@ -216,6 +217,14 @@ TBB_LINKOPTS = select({
     "//conditions:default": ["-pthread"],
 })
 
+# TBB_LIB_LINK_FLAGS: shared libraries only. /DYNAMICBASE and /NXCOMPAT are defaults of the linker.
+TBB_LIB_LINK_FLAGS = select({
+    "@platforms//os:linux": ["-Wl,-z,relro,-z,now,-z,noexecstack"],
+    "@rules_cc//cc/compiler:clang-cl": ["/DEPENDENTLOADFLAG:0x2000"],
+    "@rules_cc//cc/compiler:msvc-cl": ["/DEPENDENTLOADFLAG:0x2000"],
+    "//conditions:default": [],
+})
+
 ITT_HDRS = glob(["src/tbb/tools_api/**/*.h"])
 
 ITT_TEXTUAL_HDRS = ["src/tbb/tools_api/ittnotify_static.c"]
@@ -333,6 +342,75 @@ cc_library(
     deps = [
         ":tbbmalloc",
     ],
+)
+
+# Shared libraries, named as in the CMake build: 12 is TBB_BINARY_VERSION, 2 is TBBMALLOC_BINARY_VERSION.
+# To use one, keep the cc_library in deps and add the *_shared target to dynamic_deps. TBB_EXPORT exports
+# the symbols, on Windows the DEF files do.
+
+cc_shared_library(
+    name = "tbb_shared",
+    shared_lib_name = select({
+        "@platforms//os:linux": "libtbb.so.12",
+        "@platforms//os:osx": "libtbb.12.dylib",
+        "@platforms//os:windows": "tbb12.dll",
+        "//conditions:default": None,
+    }),
+    user_link_flags = TBB_LIB_LINK_FLAGS + select({
+        "@platforms//os:linux": ["-Wl,-soname,libtbb.so.12"],
+        "@platforms//os:osx": ["-Wl,-install_name,@rpath/libtbb.12.dylib"],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:public"],
+    win_def_file = select({
+        "@platforms//cpu:x86_32": "src/tbb/def/win32-tbb.def",
+        "//conditions:default": "src/tbb/def/win64-tbb.def",
+    }),
+    deps = [":tbb"],
+)
+
+cc_shared_library(
+    name = "tbbmalloc_shared",
+    shared_lib_name = select({
+        "@platforms//os:linux": "libtbbmalloc.so.2",
+        "@platforms//os:osx": "libtbbmalloc.2.dylib",
+        "@platforms//os:windows": "tbbmalloc.dll",
+        "//conditions:default": None,
+    }),
+    user_link_flags = TBB_LIB_LINK_FLAGS + select({
+        "@platforms//os:linux": [
+            "-Wl,-soname,libtbbmalloc.so.2",
+            # Threads that used the allocator call into the library when they exit, so it must stay loaded.
+            # The shared configuration of the CMake build ensures this in tbbmalloc.cpp.
+            "-Wl,-z,nodelete",
+        ],
+        "@platforms//os:osx": ["-Wl,-install_name,@rpath/libtbbmalloc.2.dylib"],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:public"],
+    win_def_file = select({
+        "@platforms//cpu:x86_32": "src/tbbmalloc/def/win32-tbbmalloc.def",
+        "//conditions:default": "src/tbbmalloc/def/win64-tbbmalloc.def",
+    }),
+    deps = [":tbbmalloc"],
+)
+
+cc_shared_library(
+    name = "tbbmalloc_proxy_shared",
+    dynamic_deps = [":tbbmalloc_shared"],
+    shared_lib_name = select({
+        "@platforms//os:linux": "libtbbmalloc_proxy.so.2",
+        "@platforms//os:osx": "libtbbmalloc_proxy.2.dylib",
+        "@platforms//os:windows": "tbbmalloc_proxy.dll",
+        "//conditions:default": None,
+    }),
+    user_link_flags = TBB_LIB_LINK_FLAGS + select({
+        "@platforms//os:linux": ["-Wl,-soname,libtbbmalloc_proxy.so.2"],
+        "@platforms//os:osx": ["-Wl,-install_name,@rpath/libtbbmalloc_proxy.2.dylib"],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:public"],
+    deps = [":tbbmalloc_proxy"],
 )
 
 cc_test(
@@ -460,6 +538,22 @@ cc_test(
 )
 
 cc_test(
+    name = "conformance_task_group_shared",
+    srcs = [
+        "test/conformance/conformance_task_group.cpp",
+    ] + glob([
+        "test/common/*.h",
+    ]),
+    copts = TBB_COMMON_COPTS,
+    dynamic_deps = [":tbb_shared"],
+    includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
+    deps = [
+        ":tbb",
+    ],
+)
+
+cc_test(
     name = "test_malloc_pools",
     srcs = [
         "test/tbbmalloc/test_malloc_pools.cpp",
@@ -486,6 +580,47 @@ cc_test(
     local_defines = TBB_COMMON_LOCAL_DEFINES,
     deps = [
         ":tbbmalloc",
+    ],
+)
+
+cc_test(
+    name = "test_scalable_allocator_shared",
+    srcs = [
+        "test/tbbmalloc/test_scalable_allocator.cpp",
+    ] + glob([
+        "test/common/*.h",
+    ]),
+    copts = TBB_COMMON_COPTS,
+    dynamic_deps = [":tbbmalloc_shared"],
+    includes = ["test"],
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
+    deps = [
+        ":tbbmalloc",
+    ],
+)
+
+cc_test(
+    name = "test_malloc_overload",
+    srcs = [
+        "test/tbbmalloc/test_malloc_overload.cpp",
+    ] + glob([
+        "test/common/*.h",
+    ]),
+    copts = TBB_COMMON_COPTS,
+    dynamic_deps = [
+        ":tbbmalloc_proxy_shared",
+        ":tbbmalloc_shared",
+    ],
+    includes = ["test"],
+    linkopts = select({
+        # tbbmalloc_proxy.h asks the linker for the import library of the CMake build.
+        "@rules_cc//cc/compiler:clang-cl": ["/NODEFAULTLIB:tbbmalloc_proxy.lib"],
+        "@rules_cc//cc/compiler:msvc-cl": ["/NODEFAULTLIB:tbbmalloc_proxy.lib"],
+        "//conditions:default": [],
+    }),
+    local_defines = TBB_COMMON_LOCAL_DEFINES,
+    deps = [
+        ":tbbmalloc_proxy",
     ],
 )
 

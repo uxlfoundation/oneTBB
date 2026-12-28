@@ -90,11 +90,43 @@ Add the following line to your `MODULE.bazel` file:
 bazel_dep(name = "onetbb", version = "2023.3.0")
 ```
 
+### Shared libraries
+
+The targets `tbb`, `tbbmalloc`, and `tbbmalloc_proxy` are static libraries. The targets `tbb_shared`,
+`tbbmalloc_shared`, and `tbbmalloc_proxy_shared` are the corresponding shared libraries.
+
+To link a shared library, add it to `dynamic_deps` and keep the static library in `deps`:
+
+```python
+cc_binary(
+    name = "Demo",
+    srcs = ["main.cpp"],
+    dynamic_deps = ["@onetbb//:tbb_shared"],
+    deps = ["@onetbb//:tbb"],
+)
+```
+
+If several shared libraries in a process use oneTBB, add `tbb_shared` to the `dynamic_deps` of each of them, so that
+they share one task scheduler.
+
+If you use `tbbmalloc_proxy_shared`, also add `tbbmalloc_shared` to `dynamic_deps`. With Microsoft Visual C++*, the
+header `oneapi/tbb/tbbmalloc_proxy.h` requests the import library of the CMake build, which Bazel does not provide.
+Add `linkopts = ["/NODEFAULTLIB:tbbmalloc_proxy.lib"]` to targets that include this header.
+
 ## Build oneTBB using Bazel
 
 Run ```bazel build //...``` in the oneTBB root directory.
 
 The Bazel targets follow the static configuration of the CMake build (`BUILD_SHARED_LIBS=OFF`).
+The shared libraries contain the same object files. Compared with the shared libraries of the CMake build, they have
+these limitations:
+
+- They do not load `tbbmalloc`, `tbbbind`, or TCM at run time. See
+  [Effects on the Build Configuration](cmake/README.md#effects-on-the-build-configuration).
+- On Windows* OS, `tbbmalloc_shared` does not release the memory that it caches for a thread when the thread exits.
+  The static library `tbbmalloc` has the same limitation.
+- On macOS*, do not unload `tbbmalloc_shared` while threads that used it are running. The process crashes when such a
+  thread exits.
 
 ## Compiler support
 
