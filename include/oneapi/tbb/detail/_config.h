@@ -69,6 +69,16 @@
     #define __TBB_NOINLINE(decl) decl
 #endif
 
+// __TBB_NOINLINE places the GCC attribute after the declarator, where a function definition does not allow it
+// __TBB_NOINLINE_DEFINITION precedes the definition of a function
+#if __INTEL_COMPILER || _MSC_VER
+    #define __TBB_NOINLINE_DEFINITION __declspec(noinline)
+#elif __GNUC__
+    #define __TBB_NOINLINE_DEFINITION __attribute__ ((noinline))
+#else
+    #define __TBB_NOINLINE_DEFINITION
+#endif
+
 #define __TBB_STRING_AUX(x) #x
 #define __TBB_STRING(x) __TBB_STRING_AUX(x)
 

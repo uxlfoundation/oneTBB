@@ -1,4 +1,5 @@
 .. SPDX-FileCopyrightText: 2019-2021 Intel Corporation
+.. SPDX-FileCopyrightText: 2026 UXL Foundation Contributors
 ..
 .. SPDX-License-Identifier: CC-BY-4.0
 
@@ -157,6 +158,15 @@ Class Template Synopsis
 
                 template <typename... Args>
                 iterator emplace_hint( const_iterator hint, Args&&... args );
+
+                template <typename... Args>
+                std::pair<iterator, bool> try_emplace( const key_type& key, Args&&... args );
+
+                template <typename... Args>
+                std::pair<iterator, bool> try_emplace( key_type&& key, Args&&... args );
+
+                template <typename K, typename... Args>
+                std::pair<iterator, bool> try_emplace( K&& key, Args&&... args );
 
                 template <typename SrcHash, typename SrcKeyEqual>
                 void merge( concurrent_unordered_map<Key, T, SrcHash, SrcKeyEqual, Allocator>& source );

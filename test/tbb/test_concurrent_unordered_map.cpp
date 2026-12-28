@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2023 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -258,6 +259,188 @@ TEST_CASE("container_range concept for concurrent_unordered_multimap ranges") {
     static_assert(test_concepts::container_range<typename tbb::concurrent_unordered_multimap<int, int>::const_range_type>);
 }
 #endif // __TBB_CPP20_CONCEPTS_PRESENT
+
+namespace try_emplace_tests {
+
+// Counts how its objects are constructed, to check what try_emplace constructs
+struct counted_key {
+    static std::atomic<int> from_int;
+    static std::atomic<int> copied;
+    static std::atomic<int> moved;
+
+    static void reset() {
+        from_int = 0;
+        copied = 0;
+        moved = 0;
+    }
+
+    static int constructed() { return from_int + copied + moved; }
+
+    explicit counted_key( int v ) : value(v) { ++from_int; }
+    counted_key( const counted_key& other ) : value(other.value) { ++copied; }
+    counted_key( counted_key&& other ) : value(other.value) {
+        other.value = -1;
+        ++moved;
+    }
+
+    int value;
+}; // struct counted_key
+
+std::atomic<int> counted_key::from_int{0};
+std::atomic<int> counted_key::copied{0};
+std::atomic<int> counted_key::moved{0};
+
+struct counted_mapped {
+    static std::atomic<int> constructed;
+
+    counted_mapped() : value(0) { ++constructed; }
+    counted_mapped( int v ) : value(v) { ++constructed; }
+    counted_mapped( int v1, int v2 ) : value(v1 + v2) { ++constructed; }
+
+    int value;
+}; // struct counted_mapped
+
+std::atomic<int> counted_mapped::constructed{0};
+
+struct key_equality {
+    using is_transparent = void;
+
+    bool operator()( const counted_key& lhs, const counted_key& rhs ) const { return lhs.value == rhs.value; }
+    bool operator()( const counted_key& lhs, int rhs ) const { return lhs.value == rhs; }
+    bool operator()( int lhs, const counted_key& rhs ) const { return lhs == rhs.value; }
+}; // struct key_equality
+
+struct key_hash {
+    std::size_t operator()( const counted_key& key ) const { return std::hash<int>()(key.value); }
+}; // struct key_hash
+
+struct transparent_key_hash {
+    using transparent_key_equal = key_equality;
+
+    std::size_t operator()( const counted_key& key ) const { return std::hash<int>()(key.value); }
+    std::size_t operator()( int key ) const { return std::hash<int>()(key); }
+}; // struct transparent_key_hash
+
+using counted_map_type = tbb::concurrent_unordered_map<counted_key, counted_mapped, key_hash, key_equality>;
+using transparent_map_type = tbb::concurrent_unordered_map<counted_key, counted_mapped, transparent_key_hash>;
+
+template <typename Map>
+void test_key_type_overloads() {
+    Map map;
+    counted_mapped::constructed = 0;
+
+    // Lvalue key, not in the container
+    counted_key lvalue_key(1);
+    counted_key::reset();
+    auto result = map.try_emplace(lvalue_key, 10, 5);
+    REQUIRE_MESSAGE(result.second, "try_emplace should insert a key that is not in the container");
+    REQUIRE_MESSAGE(result.first->first.value == 1, "Incorrect key in the inserted element");
+    REQUIRE_MESSAGE(result.first->second.value == 15, "The mapped object should be constructed from the arguments");
+    REQUIRE_MESSAGE((counted_key::copied == 1 && counted_key::constructed() == 1), "The key should be copied once");
+    REQUIRE_MESSAGE(counted_mapped::constructed == 1, "The mapped object should be constructed once");
+
+    // Lvalue key, already in the container
+    counted_key::reset();
+    auto existing = map.try_emplace(lvalue_key, 20);
+    REQUIRE_MESSAGE(!existing.second, "try_emplace should not insert a key that is in the container");
+    REQUIRE_MESSAGE(existing.first == result.first, "try_emplace should return the iterator to the existing element");
+    REQUIRE_MESSAGE(existing.first->second.value == 15, "The existing element should not be changed");
+    REQUIRE_MESSAGE(counted_key::constructed() == 0, "No key should be constructed if the key is in the container");
+    REQUIRE_MESSAGE(counted_mapped::constructed == 1,
+                    "No mapped object should be constructed if the key is in the container");
+
+    // Rvalue key, not in the container
+    counted_key rvalue_key(2);
+    counted_key::reset();
+    result = map.try_emplace(std::move(rvalue_key));
+    REQUIRE_MESSAGE(result.second, "try_emplace should insert a key that is not in the container");
+    REQUIRE_MESSAGE(result.first->first.value == 2, "Incorrect key in the inserted element");
+    REQUIRE_MESSAGE(result.first->second.value == 0, "The mapped object should be value initialized");
+    REQUIRE_MESSAGE((counted_key::moved == 1 && counted_key::constructed() == 1), "The key should be moved once");
+
+    // Rvalue key, already in the container
+    counted_key same_key(2);
+    counted_key::reset();
+    existing = map.try_emplace(std::move(same_key), 20);
+    REQUIRE_MESSAGE(!existing.second, "try_emplace should not insert a key that is in the container");
+    REQUIRE_MESSAGE(existing.first == result.first, "try_emplace should return the iterator to the existing element");
+    REQUIRE_MESSAGE(same_key.value == 2, "The key should not be moved from if it is in the container");
+    REQUIRE_MESSAGE(counted_key::constructed() == 0, "No key should be constructed if the key is in the container");
+    REQUIRE_MESSAGE(counted_mapped::constructed == 2,
+                    "No mapped object should be constructed if the key is in the container");
+
+    REQUIRE_MESSAGE(map.size() == 2, "Incorrect number of elements");
+}
+
+void test_heterogeneous_overload() {
+    transparent_map_type map;
+    counted_key::reset();
+    counted_mapped::constructed = 0;
+
+    auto result = map.try_emplace(1, 10);
+    REQUIRE_MESSAGE(result.second, "try_emplace should insert a key that is not in the container");
+    REQUIRE_MESSAGE(result.first->first.value == 1, "Incorrect key in the inserted element");
+    REQUIRE_MESSAGE(result.first->second.value == 10, "The mapped object should be constructed from the arguments");
+    REQUIRE_MESSAGE((counted_key::from_int == 1 && counted_key::constructed() == 1),
+                    "The key should be constructed once from the heterogeneous key");
+
+    auto existing = map.try_emplace(1, 20);
+    REQUIRE_MESSAGE(!existing.second, "try_emplace should not insert a key that is in the container");
+    REQUIRE_MESSAGE(existing.first == result.first, "try_emplace should return the iterator to the existing element");
+    REQUIRE_MESSAGE(existing.first->second.value == 10, "The existing element should not be changed");
+    REQUIRE_MESSAGE(counted_key::constructed() == 1, "No key should be constructed if the key is in the container");
+    REQUIRE_MESSAGE(counted_mapped::constructed == 1,
+                    "No mapped object should be constructed if the key is in the container");
+
+    REQUIRE_MESSAGE(map.find(1) == result.first, "The element should be found by the heterogeneous key");
+    REQUIRE_MESSAGE(map.size() == 1, "Incorrect number of elements");
+}
+
+void test_concurrent_try_emplace() {
+    const int num_threads = int(utils::get_platform_max_threads());
+    const int num_keys = 10000;
+
+    transparent_map_type map;
+    std::atomic<int> inserted{0};
+
+    utils::NativeParallelFor(num_threads, [&]( int thread ) {
+        for (int i = 0; i < num_keys; ++i) {
+            // Every thread inserts every key, with the key type or with the heterogeneous one
+            auto result = (thread % 2 == 0) ? map.try_emplace(i, thread) : map.try_emplace(counted_key(i), thread);
+            if (result.second) {
+                ++inserted;
+                REQUIRE_MESSAGE(result.first->second.value == thread,
+                                "The inserted element should hold this thread's value");
+            }
+            REQUIRE_MESSAGE(result.first->first.value == i,
+                            "try_emplace should return the iterator to the element with the key");
+        }
+    });
+
+    REQUIRE_MESSAGE(inserted == num_keys, "Each key should be inserted by exactly one thread");
+    REQUIRE_MESSAGE(map.size() == std::size_t(num_keys), "Incorrect number of elements");
+    for (int i = 0; i < num_keys; ++i) {
+        REQUIRE_MESSAGE(map.count(i) == 1, "Each key should be in the container once");
+    }
+}
+
+} // namespace try_emplace_tests
+
+//! \brief \ref interface \ref error_guessing
+TEST_CASE("concurrent_unordered_map::try_emplace") {
+    try_emplace_tests::test_key_type_overloads<try_emplace_tests::counted_map_type>();
+    try_emplace_tests::test_key_type_overloads<try_emplace_tests::transparent_map_type>();
+}
+
+//! \brief \ref interface \ref error_guessing
+TEST_CASE("concurrent_unordered_map::try_emplace with a heterogeneous key") {
+    try_emplace_tests::test_heterogeneous_overload();
+}
+
+//! \brief \ref stress \ref error_guessing
+TEST_CASE("concurrent_unordered_map::try_emplace from several threads") {
+    try_emplace_tests::test_concurrent_try_emplace();
+}
 
 //! \brief \ref regression
 TEST_CASE("reserve(0) issue regression test") {

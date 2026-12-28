@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2024 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -121,6 +122,26 @@ public:
             throw_exception(exception_id::out_of_range);
         }
         return where->second;
+    }
+
+    template <typename... Args>
+    std::pair<iterator, bool> try_emplace( const key_type& key, Args&&... args ) {
+        return this->internal_try_emplace(key, std::piecewise_construct, std::forward_as_tuple(key),
+                                          std::forward_as_tuple(std::forward<Args>(args)...));
+    }
+
+    template <typename... Args>
+    std::pair<iterator, bool> try_emplace( key_type&& key, Args&&... args ) {
+        return this->internal_try_emplace(key, std::piecewise_construct, std::forward_as_tuple(std::move(key)),
+                                          std::forward_as_tuple(std::forward<Args>(args)...));
+    }
+
+    template <typename K, typename... Args>
+    typename std::enable_if<has_transparent_key_equal<key_type, hasher, key_equal>::value &&
+                            std::is_constructible<key_type, K&&>::value,
+                            std::pair<iterator, bool>>::type try_emplace( K&& key, Args&&... args ) {
+        return this->internal_try_emplace(key, std::piecewise_construct, std::forward_as_tuple(std::forward<K>(key)),
+                                          std::forward_as_tuple(std::forward<Args>(args)...));
     }
 
     using base_type::insert;
