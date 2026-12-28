@@ -104,6 +104,9 @@ config_setting(
 MSVC_COMMON_COPTS = [
     "/volatile:iso",
     "/EHsc",
+    # The toolchain sets 0x0601 (Windows 7), which gives worker threads a stack of 1 MB. From 0x0602 on, they get the
+    # stack size of the thread that first uses oneTBB. The CMake build uses the default of the Windows SDK, 0x0A00.
+    "/D_WIN32_WINNT=0x0A00",
 ]
 
 # TBB_COMMON_COMPILE_FLAGS: libraries and tests
@@ -118,7 +121,8 @@ TBB_COMMON_COPTS = select({
 }) + select({
     ":clang_macos": [],
     "@rules_cc//cc/compiler:clang": ["-fstack-protector-strong"],
-    "@rules_cc//cc/compiler:clang-cl": MSVC_COMMON_COPTS,
+    # clang-cl warns if a macro is defined twice.
+    "@rules_cc//cc/compiler:clang-cl": ["/U_WIN32_WINNT"] + MSVC_COMMON_COPTS,
     "@rules_cc//cc/compiler:gcc": [
         "-fno-delete-null-pointer-checks",
         "-fno-strict-overflow",
