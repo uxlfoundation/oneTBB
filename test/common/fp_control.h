@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2021 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -23,7 +24,7 @@
 #if ( __TBB_x86_32 || __TBB_x86_64 )
 
 const int 
-#if _WIN32 || _WIN64
+#if __TBB_CPU_CTL_ENV_CONTROL87
             FE_TONEAREST = _RC_NEAR,
             FE_DOWNWARD = _RC_DOWN,
             FE_UPWARD = _RC_UP,

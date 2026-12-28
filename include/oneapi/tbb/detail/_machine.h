@@ -234,9 +234,12 @@ T machine_reverse_bits(T src) {
 
 namespace d1 {
 
-#if (_WIN32)
+// MinGW uses x87 on x64 too (long double, parts of libm), but _control87() cannot change the
+// precision control there; the GCC implementation below propagates the whole control word.
+#if (_WIN32) && !(__MINGW32__ && (__TBB_x86_32 || __TBB_x86_64))
 // API to retrieve/update FPU control setting
 #define __TBB_CPU_CTL_ENV_PRESENT 1
+#define __TBB_CPU_CTL_ENV_CONTROL87 1
 struct cpu_ctl_env {
     unsigned int x87cw{};
 #if (__TBB_x86_64)
