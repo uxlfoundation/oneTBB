@@ -214,8 +214,8 @@ inline std::pair<task_handle_task*, bool> notify_successor_node::notify_common()
     task_handle_task* successor_task = nullptr;
     if (successor_state->release_dependency()) {
         successor_task = successor_state->get_task();
-        allocator.delete_object(this);
     }
+    allocator.delete_object(this);
 
     return {successor_task, true};
 }
