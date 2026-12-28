@@ -123,10 +123,11 @@ these limitations:
 
 - They do not load `tbbmalloc`, `tbbbind`, or TCM at run time. See
   [Effects on the Build Configuration](cmake/README.md#effects-on-the-build-configuration).
-- On Windows* OS, `tbbmalloc_shared` does not release the memory that it caches for a thread when the thread exits.
-  The static library `tbbmalloc` has the same limitation.
 - On macOS*, do not unload `tbbmalloc_shared` while threads that used it are running. The process crashes when such a
   thread exits.
+
+On Windows* OS, the static library `tbbmalloc` does not release the memory that it caches for a thread when the thread
+exits, as in the CMake build. Use `tbbmalloc_shared` in programs that create many threads.
 
 ## Compiler support
 

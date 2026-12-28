@@ -373,6 +373,20 @@ cc_shared_library(
     deps = [":tbb"],
 )
 
+# Releases the memory that tbbmalloc.dll caches for a thread when the thread exits, and keeps the DLL loaded. The static
+# configuration of tbbmalloc.cpp does neither.
+cc_library(
+    name = "tbbmalloc_dllmain",
+    srcs = [
+        "src/tbbmalloc/dllmain.cpp",
+        "src/tbbmalloc/tbbmalloc_internal_api.h",
+    ],
+    copts = TBB_LIB_COPTS,
+    local_defines = TBB_LIB_LOCAL_DEFINES,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [":tbbmalloc"],
+)
+
 cc_shared_library(
     name = "tbbmalloc_shared",
     shared_lib_name = select({
@@ -396,7 +410,10 @@ cc_shared_library(
         "@platforms//cpu:x86_32": "src/tbbmalloc/def/win32-tbbmalloc.def",
         "//conditions:default": "src/tbbmalloc/def/win64-tbbmalloc.def",
     }),
-    deps = [":tbbmalloc"],
+    deps = [":tbbmalloc"] + select({
+        "@platforms//os:windows": [":tbbmalloc_dllmain"],
+        "//conditions:default": [],
+    }),
 )
 
 cc_shared_library(
