@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2022 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -157,12 +158,13 @@ public:
     void initialize( unsigned n_lanes ) {
         const unsigned max_lanes = sizeof(population_t) * CHAR_BIT;
 
-        N = n_lanes >= max_lanes ? max_lanes : n_lanes > 2 ? 1 << (tbb::detail::log2(n_lanes - 1) + 1) : 2;
-        __TBB_ASSERT( N == max_lanes || (N >= n_lanes && ((N - 1) & N) == 0), "number of lanes miscalculated" );
-        __TBB_ASSERT( N <= sizeof(population_t) * CHAR_BIT, nullptr);
-        lanes = static_cast<lane_t*>(cache_aligned_allocate(sizeof(lane_t) * N));
-        for (unsigned i = 0; i < N; ++i) {
-            new (lanes + i) lane_t;
+        const unsigned lane_count = n_lanes >= max_lanes ? max_lanes : n_lanes > 2 ? 1 << (tbb::detail::log2(n_lanes - 1) + 1) : 2;
+        __TBB_ASSERT( lane_count == max_lanes || (lane_count >= n_lanes && ((lane_count - 1) & lane_count) == 0), "number of lanes miscalculated" );
+        __TBB_ASSERT( lane_count <= sizeof(population_t) * CHAR_BIT, nullptr);
+        lanes = static_cast<lane_t*>(cache_aligned_allocate(sizeof(lane_t) * lane_count));
+        // The construction of a lane can throw, so count only the constructed lanes for the destructor
+        for (N = 0; N < lane_count; ++N) {
+            new (lanes + N) lane_t;
         }
         __TBB_ASSERT( !population.load(std::memory_order_relaxed), nullptr);
     }
