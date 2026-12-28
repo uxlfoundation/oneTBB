@@ -326,11 +326,16 @@ enum class do_once_state {
     initialized = executed  ///< Convenience alias
 };
 
-// Run the initializer which can not fail
+// Run the initializer. If it throws, reset the state so that the next call repeats the initialization attempt
 template<typename Functor>
 void run_initializer(const Functor& f, std::atomic<do_once_state>& state ) {
+    struct state_guard {
+        std::atomic<do_once_state>& state;
+        do_once_state final_state;
+        ~state_guard() { state.store(final_state, std::memory_order_release); }
+    } guard{state, do_once_state::uninitialized};
     f();
-    state.store(do_once_state::executed, std::memory_order_release);
+    guard.final_state = do_once_state::executed;
 }
 
 //! One-time initialization function

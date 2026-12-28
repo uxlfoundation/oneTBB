@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2022-2024 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -113,8 +114,13 @@ void threading_control_impl::set_active_num_workers(unsigned soft_limit) {
 }
 
 threading_control_client threading_control_impl::create_client(arena& a) {
-    pm_client* pm_client = my_permit_manager->create_client(a);
     thread_dispatcher_client* td_client = my_thread_dispatcher->create_client(a);
+    pm_client* pm_client = nullptr;
+    try_call([&] {
+        pm_client = my_permit_manager->create_client(a);
+    }).on_exception([&] {
+        my_thread_dispatcher->destroy_client(td_client);
+    });
 
     return threading_control_client{pm_client, td_client};
 }
@@ -314,7 +320,13 @@ threading_control_client threading_control::create_client(arena& a) {
         add_ref(/*public = */ false);
     }
 
-    return my_pimpl->create_client(a);
+    threading_control_client client;
+    try_call([&] {
+        client = my_pimpl->create_client(a);
+    }).on_exception([&] {
+        release(/*public = */ false, /*blocking_terminate = */ false);
+    });
+    return client;
 }
 
 void threading_control::publish_client(threading_control_client client, d1::constraints& constraints) {
