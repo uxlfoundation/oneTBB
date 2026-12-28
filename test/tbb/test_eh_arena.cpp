@@ -120,10 +120,17 @@ TEST_CASE("Failed task_arena initialization") {
     const int total = num_allocations;
     REQUIRE_MESSAGE(total > 5, "The library does not use the allocator of the test");
 
-    // The first allocation is for the arena itself. The last four are for the coroutine cache, the default context
-    // and the two clients of the threading control. The others are made by task_stream.
+    // The first allocation is for the arena itself. The last ones are for the coroutine cache, the default context,
+    // its FPU settings (only without a platform-specific cpu_ctl_env) and the two clients of the threading control.
+    // The others are made by task_stream.
     // TODO: check all allocations when task_stream supports a failure in the middle of its initialization
-    for (int n : {1, total - 3, total - 2, total - 1, total}) {
+#if __TBB_CPU_CTL_ENV_PRESENT
+    const int num_last_allocations = 4;
+#else
+    const int num_last_allocations = 5;
+#endif
+    for (int i = 0; i <= num_last_allocations; ++i) {
+        const int n = i == 0 ? 1 : total - num_last_allocations + i;
         CAPTURE(n);
         tbb::task_arena arena(num_threads);
         const int live_blocks_before = live_blocks;

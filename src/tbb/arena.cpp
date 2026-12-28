@@ -269,10 +269,16 @@ arena::arena(threading_control* control, unsigned num_slots, unsigned num_reserv
 #endif
     my_co_cache.init(4 * num_slots);
     // Initialize the default context. It should be allocated before task_dispatch construction.
+    // Its constructor allocates memory for FPU settings on some platforms, so it can also fail.
+    void* default_ctx_storage = nullptr;
     try_call([&] {
-        my_default_ctx = new (cache_aligned_allocate(sizeof(d1::task_group_context)))
+        default_ctx_storage = cache_aligned_allocate(sizeof(d1::task_group_context));
+        my_default_ctx = new (default_ctx_storage)
             d1::task_group_context{ d1::task_group_context::isolated, d1::task_group_context::fp_settings };
     }).on_exception([&] {
+        if (default_ctx_storage) {
+            cache_aligned_deallocate(default_ctx_storage);
+        }
         my_co_cache.cleanup();
     });
     // Construct slots. Mark internal synchronization elements for the tools.
