@@ -1,4 +1,5 @@
 /*
+    Copyright (c) 2026 UXL Foundation Contributors
     Copyright (c) 2005-2022 Intel Corporation
 
     Licensed under the Apache License, Version 2.0 (the "License");
@@ -49,7 +50,7 @@ struct rtm_rw_mutex_impl {
             break;
         case d1::rtm_rw_mutex::rtm_type::rtm_real_writer:
             __TBB_ASSERT(s.m_mutex->write_flag.load(std::memory_order_relaxed), "write_flag unset but write lock acquired");
-            s.m_mutex->write_flag.store(false, std::memory_order_relaxed);
+            s.m_mutex->write_flag.store(false, std::memory_order_release);
             s.m_mutex->unlock();
             s.m_mutex = nullptr;
             break;
@@ -182,7 +183,7 @@ struct rtm_rw_mutex_impl {
         case d1::rtm_rw_mutex::rtm_type::rtm_real_writer:
             s.m_transaction_state = d1::rtm_rw_mutex::rtm_type::rtm_real_reader;
             __TBB_ASSERT(s.m_mutex->write_flag.load(std::memory_order_relaxed), "Before downgrade write_flag not true");
-            s.m_mutex->write_flag.store(false, std::memory_order_relaxed);
+            s.m_mutex->write_flag.store(false, std::memory_order_release);
             s.m_mutex->downgrade();
             return true;
         case d1::rtm_rw_mutex::rtm_type::rtm_transacting_writer:
