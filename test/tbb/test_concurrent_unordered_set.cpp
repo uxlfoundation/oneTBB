@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2023 Intel Corporation
+    Copyright (c) 2026 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -21,6 +22,7 @@
 #define TBB_DEFINE_STD_HASH_SPECIALIZATIONS 1
 #include <tbb/concurrent_unordered_set.h>
 #include "common/concurrent_unordered_common.h"
+#include "common/spin_barrier.h"
 
 //! \file test_concurrent_unordered_set.cpp
 //! \brief Test for [containers.concurrent_unordered_set containers.concurrent_unordered_multiset] specifications
@@ -119,6 +121,30 @@ TEST_CASE("basic test for concurrent_unordered_multiset with elements state chec
 //! \brief \ref stress \ref error_guessing
 TEST_CASE("multithreading support in concurrent_unordered_set with degenerate hash") {
     test_concurrent<degenerate_set_type>();
+}
+
+//! \brief \ref regression
+TEST_CASE("concurrent insert of equal rvalue keys into concurrent_unordered_set") {
+    struct Key {
+        utils::SpinBarrier* barrier;
+
+        explicit Key(utils::SpinBarrier& b) : barrier(&b) {}
+        Key(Key&& other) : barrier(other.barrier) {
+            other.barrier = nullptr;
+            // Both threads must finish the initial lookup before either can link its node.
+            barrier->wait();
+        }
+        bool operator==(const Key& other) const { return barrier == other.barrier; }
+    };
+
+    utils::SpinBarrier barrier(2);
+    tbb::concurrent_unordered_set<Key, degenerate_hash<Key>> set;
+    bool inserted[2] = {};
+    utils::NativeParallelFor(2, [&](std::size_t i) {
+        inserted[i] = set.insert(Key{barrier}).second;
+    });
+    CHECK(inserted[0] != inserted[1]);
+    CHECK(set.size() == 1);
 }
 
 //! \brief \ref stress \ref error_guessing
