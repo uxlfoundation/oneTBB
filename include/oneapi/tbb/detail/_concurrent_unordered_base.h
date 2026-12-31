@@ -1004,7 +1004,8 @@ private:
         node_ptr curr = search_result.first;
 
         while (!try_insert(prev, new_node, curr)) {
-            search_result = search_after(prev, order_key, key);
+            // Creating the node may have moved the key out of value.
+            search_result = search_after(prev, order_key, traits_type::get_key(new_node->value()));
             if (search_result.second) {
                 return internal_insert_return_type{ new_node, search_result.first, false };
             }
