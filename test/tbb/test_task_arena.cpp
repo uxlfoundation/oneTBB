@@ -20,6 +20,7 @@
 #define __TBB_EXTRA_DEBUG 1
 #include "common/concurrency_tracker.h"
 #include "common/cpu_usertime.h"
+#include "common/memory_usage.h"
 #include "common/spin_barrier.h"
 #include "common/utils.h"
 #include "common/utils_report.h"
@@ -2011,6 +2012,34 @@ TEST_CASE("Exception thrown during tbb::task_arena::execute call") {
             return throwing_obj{};
         });
     }(), std::exception );
+}
+
+struct throw_on_copy_functor {
+    char payload[64 * 1024];
+
+    throw_on_copy_functor() : payload{} {}
+    throw_on_copy_functor(const throw_on_copy_functor&) { throw std::runtime_error("copy"); }
+    void operator()() const {}
+};
+
+//! Test that memory for the task is released if copying the functor throws
+//! \brief \ref regression \ref error_guessing
+TEST_CASE("No memory leak if the functor copy constructor throws during enqueue") {
+    static const throw_on_copy_functor functor;
+    const std::size_t iterations = 2000;
+    const std::size_t allowed_growth = 64 * 1024 * 1024; // Leaking each task takes about 128 MB
+
+    tbb::task_arena arena;
+    REQUIRE_THROWS_AS(arena.enqueue(functor), std::runtime_error);
+
+    const std::size_t usage_before = utils::GetMemoryUsage();
+    for (std::size_t i = 0; i < iterations; ++i) {
+        try {
+            arena.enqueue(functor);
+        } catch (const std::runtime_error&) {}
+    }
+    const std::size_t usage_after = utils::GetMemoryUsage();
+    CHECK_MESSAGE(usage_after < usage_before + allowed_growth, "Memory is leaked when the functor copy throws");
 }
 #endif // TBB_USE_EXCEPTIONS
 

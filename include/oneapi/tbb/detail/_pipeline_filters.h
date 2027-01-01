@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2024 Intel Corporation
+    Copyright (c) 2027 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -19,11 +20,13 @@
 
 #include "_config.h"
 #include "_task.h"
+#include "_template_helpers.h"
 #include "_pipeline_filters_deduction.h"
 #include "../tbb_allocator.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace tbb {
 namespace detail {
@@ -165,6 +168,19 @@ template<>           struct tbb_trivially_copyable <         double   > { enum {
 template<>           struct tbb_trivially_copyable <    long double   > { enum { value = true  }; };
 #endif // __TBB_CPP11_TYPE_PROPERTIES_PRESENT
 
+// Allocates memory and constructs an object in it. The memory is released if the constructor throws.
+template<typename T, typename... Args>
+T* allocate_and_construct(Args&&... args) {
+    void* storage = r1::allocate_memory(sizeof(T));
+    auto deallocate_guard = make_raii_guard([&] {
+        r1::deallocate_memory(storage);
+    });
+
+    T* object = new (storage) T(std::forward<Args>(args)...);
+    deallocate_guard.dismiss();
+    return object;
+}
+
 template<typename T>
 struct use_allocator {
    static constexpr bool value = sizeof(T) > sizeof(void *) || !tbb_trivially_copyable<T>::value;
@@ -180,7 +196,7 @@ struct token_helper<T, true> {
     using pointer = T*;
     using value_type = T;
     static pointer create_token(value_type && source) {
-        return new (r1::allocate_memory(sizeof(T))) T(std::move(source));
+        return allocate_and_construct<T>(std::move(source));
     }
     static value_type & token(pointer & t) { return *t; }
     static void * cast_to_void_ptr(pointer ref) { return reinterpret_cast<void *>(ref); }
@@ -440,7 +456,7 @@ class filter_node_leaf: public filter_node {
     const unsigned int my_mode;
     const Body my_body;
     base_filter* create_filter() const override {
-        return new(r1::allocate_memory(sizeof(concrete_filter<InputType, OutputType, Body>))) concrete_filter<InputType, OutputType, Body>(my_mode,my_body);
+        return allocate_and_construct<concrete_filter<InputType, OutputType, Body>>(my_mode, my_body);
     }
 public:
     filter_node_leaf( unsigned int m, const Body& b ) : my_mode(m), my_body(b) {}
