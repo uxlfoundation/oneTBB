@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2022 Intel Corporation
+    Copyright (c) 2027 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -17,8 +18,15 @@
 // Before including parallel_pipeline.h, set up the variable to count heap allocated
 // filter_node objects, and make it known for the header.
 #include "common/test.h"
+
+#if __TBB_MSVC_UNREACHABLE_CODE_IGNORED
+    // Suppress "unreachable code" warning for the types whose constructors always throw.
+    #pragma warning (disable: 4702)
+#endif
+
 #include "common/utils.h"
 #include "common/checktype.h"
+#include "common/memory_usage.h"
 
 int filter_node_count = 0;
 #define __TBB_TEST_FILTER_NODE_COUNT filter_node_count
@@ -30,6 +38,7 @@ int filter_node_count = 0;
 #include <atomic>
 #include <string.h>
 #include <memory> // std::unique_ptr
+#include <stdexcept>
 
 //! \file test_parallel_pipeline.cpp
 //! \brief Test for [algorithms.parallel_pipeline algorithms.parallel_pipeline.flow_control] specification
@@ -680,3 +689,64 @@ RUN_TYPED_TEST_CASE(double, CheckType<unsigned short>)
 RUN_TYPED_TEST_CASE(std::unique_ptr<int>, std::unique_ptr<int>) // move-only type
 
 #undef RUN_TYPED_TEST_CASE
+
+#if TBB_USE_EXCEPTIONS
+struct throw_on_copy_body {
+    char payload[64 * 1024];
+
+    throw_on_copy_body() : payload{} {}
+    throw_on_copy_body(const throw_on_copy_body&) { throw std::runtime_error("copy"); }
+    void operator()(tbb::flow_control& fc) const { fc.stop(); }
+};
+
+struct throw_on_move_token {
+    char payload[64 * 1024];
+
+    throw_on_move_token() : payload{} {}
+    throw_on_move_token(const throw_on_move_token&) { throw std::runtime_error("copy"); }
+    throw_on_move_token(throw_on_move_token&&) { throw std::runtime_error("move"); }
+};
+
+// Calls the throwing function many times and checks that the memory usage does not grow
+template <typename F>
+void check_no_leak_on_exception(const F& throwing_call) {
+    const std::size_t iterations = 2000;
+    const std::size_t allowed_growth = 64 * 1024 * 1024; // Leaking each object takes about 128 MB
+
+    REQUIRE_THROWS_AS(throwing_call(), std::runtime_error);
+    const std::size_t usage_before = utils::GetMemoryUsage();
+    for (std::size_t i = 0; i < iterations; ++i) {
+        try {
+            throwing_call();
+        } catch (const std::runtime_error&) {}
+    }
+    const std::size_t usage_after = utils::GetMemoryUsage();
+    CHECK_MESSAGE(usage_after < usage_before + allowed_growth, "Memory is leaked when a constructor throws");
+}
+
+//! Test that memory is released if copying the filter body throws
+//! \brief \ref regression \ref error_guessing
+TEST_CASE("No memory leak if the filter body copy constructor throws") {
+    static const throw_on_copy_body body;
+    check_no_leak_on_exception([] {
+        tbb::make_filter<void, void>(tbb::filter_mode::serial_in_order, body);
+    });
+    check_no_leak_on_exception([] {
+        tbb::filter<void, void> f(tbb::filter_mode::serial_in_order, body);
+    });
+}
+
+//! Test that memory is released if moving the token throws
+//! \brief \ref regression \ref error_guessing
+TEST_CASE("No memory leak if the token move constructor throws") {
+    // One thread, to not count the memory allocated for the worker threads
+    tbb::global_control control(tbb::global_control::max_allowed_parallelism, 1);
+    check_no_leak_on_exception([] {
+        tbb::parallel_pipeline(1,
+            tbb::make_filter<void, throw_on_move_token>(tbb::filter_mode::serial_in_order,
+                [](tbb::flow_control&) { return throw_on_move_token{}; }) &
+            tbb::make_filter<throw_on_move_token, void>(tbb::filter_mode::serial_in_order,
+                [](const throw_on_move_token&) {}));
+    });
+}
+#endif // TBB_USE_EXCEPTIONS

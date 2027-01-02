@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2005-2021 Intel Corporation
+    Copyright (c) 2027 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -69,8 +70,7 @@ public:
 
     template<typename Body>
     filter( filter_mode mode, const Body& body ) :
-        my_root( new(r1::allocate_memory(sizeof(filter_node_leaf<InputType, OutputType, Body>)))
-                    filter_node_leaf<InputType, OutputType, Body>(static_cast<unsigned int>(mode), body) ) {
+        my_root( allocate_and_construct<filter_node_leaf<InputType, OutputType, Body>>(static_cast<unsigned int>(mode), body) ) {
     }
 
     filter& operator&=( const filter<OutputType,OutputType>& right ) {
@@ -88,8 +88,7 @@ public:
 /** @ingroup algorithms */
 template<typename InputType, typename OutputType, typename Body>
 filter<InputType, OutputType> make_filter( filter_mode mode, const Body& body ) {
-    return filter_node_ptr( new(r1::allocate_memory(sizeof(filter_node_leaf<InputType, OutputType, Body>)))
-                                filter_node_leaf<InputType, OutputType, Body>(static_cast<unsigned int>(mode), body) );
+    return filter_node_ptr( allocate_and_construct<filter_node_leaf<InputType, OutputType, Body>>(static_cast<unsigned int>(mode), body) );
 }
 
 //! Create a filter to participate in parallel_pipeline

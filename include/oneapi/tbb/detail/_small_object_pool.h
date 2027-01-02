@@ -1,5 +1,6 @@
 /*
     Copyright (c) 2020-2021 Intel Corporation
+    Copyright (c) 2027 UXL Foundation Contributors
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -19,6 +20,7 @@
 
 #include "_config.h"
 #include "_assert.h"
+#include "_template_helpers.h"
 
 #include "../profiling.h"
 #include <cstddef>
@@ -51,16 +53,24 @@ public:
     template <typename Type, typename... Args>
     Type* new_object(execution_data& ed, Args&&... args) {
         void* allocated_object = r1::allocate(m_pool, sizeof(Type), ed);
+        auto deallocate_guard = make_raii_guard([&] {
+            r1::deallocate(*m_pool, allocated_object, sizeof(Type), ed);
+        });
 
         auto constructed_object = new(allocated_object) Type(std::forward<Args>(args)...);
+        deallocate_guard.dismiss();
         return constructed_object;
     }
 
     template <typename Type, typename... Args>
     Type* new_object(Args&&... args) {
         void* allocated_object = r1::allocate(m_pool, sizeof(Type));
+        auto deallocate_guard = make_raii_guard([&] {
+            r1::deallocate(*m_pool, allocated_object, sizeof(Type));
+        });
 
         auto constructed_object = new(allocated_object) Type(std::forward<Args>(args)...);
+        deallocate_guard.dismiss();
         return constructed_object;
     }
 
