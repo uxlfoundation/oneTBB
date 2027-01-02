@@ -18,6 +18,12 @@
 // Before including parallel_pipeline.h, set up the variable to count heap allocated
 // filter_node objects, and make it known for the header.
 #include "common/test.h"
+
+#if __TBB_MSVC_UNREACHABLE_CODE_IGNORED
+    // Suppress "unreachable code" warning for the types whose constructors always throw.
+    #pragma warning (disable: 4702)
+#endif
+
 #include "common/utils.h"
 #include "common/checktype.h"
 #include "common/memory_usage.h"

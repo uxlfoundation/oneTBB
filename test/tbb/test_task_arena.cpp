@@ -17,6 +17,11 @@
 
 #include "common/test.h"
 
+#if __TBB_MSVC_UNREACHABLE_CODE_IGNORED
+    // Suppress "unreachable code" warning for the types whose constructors always throw.
+    #pragma warning (disable: 4702)
+#endif
+
 #define __TBB_EXTRA_DEBUG 1
 #include "common/concurrency_tracker.h"
 #include "common/cpu_usertime.h"
